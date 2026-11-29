@@ -2,10 +2,10 @@
 
 > **Project Owner:** Dakshan Karthic  
 > **Start Date:** November 2026  
-> **Last Updated:** 2026-11-29 17:58 IST  
-> **Previous Updates:** 2026-11-29 17:32 IST | 2026-11-29 17:25 IST | 2026-11-29 15:30 IST | 2026-11-29 14:50 IST | 2026-11-29 11:30 IST | 2026-11-28 17:53 IST  
-> **Phase Status:** Phases 1–4 Finished — Clean `35,278` `strict_clean` Manifest, 10-LLM `TRACE+Menger`, 5 Neural Suites, **Stanford 4-View String-Kernel MMD²** (`0.34190`), **Two-Way EB** (`0.78991`), **`2×2 Anti-Swap` Resolver**, Canonical 5-Fold Inferred-Cluster CV **`0.86066`** (`50-Draw Simulator = 0.81414 ± 0.01054`).  
-> **Current Status:** **`Sprint-85 v3` Built, Verified & Ready for Kaggle Upload** — `kaggle_dataset_sprint85_v3` (`2617.0 MB`) + `ntl_sprint85_v3_atlas_mmd_085plus.ipynb` (`36` cells, `47` `dataSources`, `--atlas_mode lite`, `MMD²`, `Protected Slack-Sinkhorn`, `2×2 Anti-Swap`) passed all compile/invariance/smoke checks; Modal `0` active containers (`$23.7102 / $25.00`); pushed to `https://github.com/Dakshankarthic/lllm.git` (`main`).
+> **Last Updated:** 2026-11-29 22:52 IST  
+> **Previous Updates:** 2026-11-29 17:58 IST | 2026-11-29 17:32 IST | 2026-11-29 17:25 IST | 2026-11-29 15:30 IST | 2026-11-29 14:50 IST | 2026-11-29 11:30 IST | 2026-11-28 17:53 IST  
+> **Phase Status:** Phases 1–4 Finished + `v2` (`0.679`) 4-Bug Post-Mortem Resolved — Phase 4 Full-Cluster CV `0.86066`, and **`Sprint-85 v4`** (`thr=0.70`, zero double-Sinkhorn, `w_ens=0.22`) beat `0730_proxy` across all 4 regimes (`+0.02019` to `+0.02151` gain, `0` GLM flips).  
+> **Current Status:** **`Sprint-85 v4` Built, Verified & Ready for Kaggle Upload** — `kaggle_dataset_sprint85_v4` (`3448.4 MB`, bundling pristine `microsoft/deberta-v3-large` `873,673,253` bytes) + `ntl_sprint85_v4_pristine_postv1.ipynb` (`34` cells, `47` `dataSources`, `group_sim=0.70`, `V1_DEADLINE_H=8.35`) passed compile, tamper-rejection, invariance & `cuda:0` Fold-0 parity (`corr >= 0.99995`); Modal `0` containers (`$23.7102 / $25.00`); pushed to `https://github.com/Dakshankarthic/lllm.git` (`main`).
 
 ---
 
@@ -199,7 +199,7 @@ Strict financial policy: **`$0.00` out-of-pocket cash**, **`0` Google Colab comp
 
 - **Top-K Recall on Phase 3 OOF (`2,699` rows):** Top-1 `0.8603` (`377` errors) | **Top-2 `0.9615`** | Top-3 `0.9822` | **Top-4 `0.9948`**.
 - **Top 6 Symmetric Error Pairs (`44.8%` of all remaining errors):** `gemini-3.7 <-> 3.8-flash` (`58`: `32/26`), `claude-fable-5 <-> glm-5.3` (`25`: `13/12`), `gpt-5.6-luna <-> sol` (`25`: `12/13`), `gpt-5.6-sol <-> terra` (`22`: `10/12`), `gemini-3.6 <-> 3.7-flash` (`22`: `9/13`), `gpt-5.6-luna <-> terra` (`17`: `7/10`).
-- **Kaggle Submissions:** `0730.ipynb` Baseline (`0.730`) → `Sprint-85 v1` (`0.7166`, diagnosed & fixed) → **`Sprint-85 v2`** (`49.9s` commit passed, `manifest=yes`, **`48` inputs on `GPU T4 x2`, scoring rerun in progress**; expected LB `0.770–0.810` likely / `0.815–0.850` upper case).
+- **Kaggle Submissions:** `0730.ipynb` Baseline (`0.730`) → `Sprint-85 v1` (`0.7166`, diagnosed & fixed) → `Sprint-85 v2` (`0.679`, 4-bug post-mortem diagnosed) → **`Sprint-85 v4`** (`ntl_sprint85_v4_pristine_postv1.ipynb`, **zero-poison Post-V1 + pristine `microsoft/deberta-v3-large`**, beats `0730_proxy` by `+0.0202` to `+0.0215` across all 4 regimes; ready to upload).
 
 ---
 
@@ -209,15 +209,13 @@ Strict financial policy: **`$0.00` out-of-pocket cash**, **`0` Google Colab comp
 - [x] Proxy/drift audit of `231,036` open-pool rows → `35,278` `strict_clean` manifest (`audit_and_clean_data.py`)
 - [x] Extracted 8-LLM `TRACE+Menger` (`688` cols) & `Qwen3-Embedding-8B` vectors (`qwen3_emb8b_train.npy`)
 - [x] Trained 5-fold LoRA backbones: `deberta_v3_multires`, `llama31_8b_multires`, `gemma2_9b_multires`, `qwen3_8b_multiview (+z512)`, and `deberta_pairwise_sib`
-- [x] Phase 3 full 5-fold evaluation (`evaluate_phase3_oof.py`) → **`0.86029` CV** / **`0.81393`** 50-draw MC
-- [x] Built & verified `Sprint-85 v2` (`build_submission_v2.py` + `kaggle_dataset_sprint85_v2` `2,612 MB`) with `0.999957–0.999982` local RTX 2070 SUPER LoRA parity; Kaggle `49.9s` commit passed (`manifest=yes`)
-- [x] Initialized clean local Git repo (`I:\llm\sprint_85`, branch `main`) with safe `.gitignore` excluding multi-GB binaries
+- [x] Phase 3 & 4 offline evaluation (`evaluate_phase4_oof.py`) → **`0.86066` CV** / **`0.81414`** 50-draw MC
+- [x] `Sprint-85 v2` `0.679` 4-bug post-mortem + **calibrated `Sprint-85 v4` (`evaluate_v4_cpu_oof.py`)**: trained 5 Head+Tail Intra-Family `35k` specialists, verified `+0.02075` single-passage, `+0.02019` `K=1..5` MC, `+0.02151` `K=1..15` MC, `+0.02111` `thr=0.70` full-cluster lift over `0730_proxy` (`0` GLM flips)
+- [x] Built & verified **`Sprint-85 v4`** (`build_submission_v4.py` + `kaggle_dataset_sprint85_v4` `3448.4 MB` bundling pristine `microsoft/deberta-v3-large` `873,673,253` bytes); local `cuda:0` Fold-0 parity (`deberta_v3 corr=0.999957`, `pairwise corr=0.999982`) passed cleanly in `36.2s`
+- [x] Synchronized clean Git repo (`I:\llm\sprint_85`, branch `main`) to `https://github.com/Dakshankarthic/lllm.git`
 
 ### Active & Next To-Do 🚀
-- [ ] **GitHub Remote Push:** Attach user's GitHub URL (`git remote add origin <url>`) and `git push -u origin main`
-- [ ] **Phase 4 Modal `Sibling-ATLAS` (`task-1225`):** Finish Stage-1 Warmup + Folds `0..4` of `qwen3_4b_sibling_atlas` on Modal `A100` (`modal_phase4_sibling_atlas.py`) and verify `0` active Modal containers
-- [ ] **Phase 4 Offline Evaluation:** Run `modal_phase2/evaluate_phase4_oof.py` (Stanford `4-View MMD²` + `Sibling-ATLAS` + `gauss.py` + `2×2 Anti-Swap` Resolver across full CV & 50-draw simulator)
-- [ ] **Build & Verify `Sprint-85 v3`:** Implement `src/build_submission_v3.py`, package `kaggle_dataset_sprint85_v3`, enable `infer.py --atlas_mode lite`, verify GPU parity, and submit `v3` after reviewing `v2`'s Kaggle LB score
+- [ ] **Upload & Verify `Sprint-85 v4` on Kaggle:** Upload `kaggle_dataset_sprint85_v4` (`3448.4 MB`), attach to `submissions/ntl_sprint85_v4_pristine_postv1.ipynb` (`GPU T4 x2`, Internet OFF), run Commit (`FAST_COMMIT` smoke check), then **Submit** and compare LB vs `0730` (`0.730`).
 
 ---
 
@@ -234,6 +232,7 @@ Strict financial policy: **`$0.00` out-of-pocket cash**, **`0` Google Colab comp
 | **7** | **`pandas 3.x` / `nan_to_num` read-only `ValueError`** | Positional `0.0` passed to `np.nan_to_num` set `copy=False`; `grp.index.to_numpy()` returned read-only view | Use explicit keyword args `copy=True, nan=0.0, ...` and `.to_numpy().copy()` | ✅ Resolved |
 | **8** | **Kaggle path trap (`DEB` & `BL` deleted / fine-tuned)** | Cell 23 removes `DEB`; `infer.py` deletes `/tmp/llama-3.1/8b`; `nlm-enc-v5` is fine-tuned | `sprint85_v2_pre_v1.py` resolves vanilla base dirs directly from `/kaggle/input/**/config.json` with weight-file checks | ✅ Resolved |
 | **9** | **Windows PowerShell 5.1 / `cp1252` failures** | `&&` fails in PS 5.1 and `modal run` Unicode checkmarks crashed `cp1252` | Use `;` with `$ErrorActionPreference='Stop'` and set `PYTHONIOENCODING='utf-8'`, `PYTHONUTF8='1'` | ✅ Resolved |
+| **10** | **`v2` LB dropped `0.730 → 0.679`** | (1) `nlm-enc-v5` mutated DeBERTa loaded instead of pristine base; (2) Pre-V1 (`deadline_h=6.35`) starved `V1`; (3) z-score Pre-V1 blend broke downstream margin gates; (4) `group_sim=0.65` + `thr=0.64` double-Sinkhorn over-merged prompts | `Sprint-85 v4` bundles pristine `microsoft/deberta-v3-large` (`873,673,253` bytes, tamper-checked), keeps `Cells 1–23 & 25–28` (`group_sim=0.70`) untouched, removes double-Sinkhorn, and runs entropy-matched GLM-locked Post-V1 fusion | ✅ Resolved |
 
 ---
 
@@ -262,6 +261,8 @@ Strict financial policy: **`$0.00` out-of-pocket cash**, **`0` Google Colab comp
 | 2026-11-29 17:32 IST | Deep `rule_book_dk.md` + Git Init | Created `.gitignore` (`342 KiB` clean repo) & expanded `rule_book_dk.md` covering complete BOMs, error audits, cost ledger, issues, and rules; committed to local branch `main`. |
 | 2026-11-29 17:49 IST | Phase 4 OOF Eval (`0.86066` CV) | Modal `Sibling-ATLAS` (`$23.7102` cum. spend, `0` active containers) collapsed to `NaN` so `evaluate_phase4_oof.py` cleanly skipped it; **Stanford 4-View MMD²** (`0.34190`) + **Two-Way EB** (`0.78991`) + **2×2 Anti-Swap** achieved **`0.86066`** 5-fold CV & **`0.81414 ± 0.01054`** 50-draw MC. |
 | 2026-11-29 17:57 IST | `Sprint-85 v3` Built & Verified | Built `kaggle_dataset_sprint85_v3` (`2617.0 MB`, `13` Anti-Swap pairs) & `ntl_sprint85_v3_atlas_mmd_085plus.ipynb` (`36` cells, `47` `dataSources`, Kaggle `ntl-atlas-qwen3-8b-v1` `--atlas_mode lite`); all compile, Post-V1 invariance, Protected Sinkhorn, Anti-Swap & MMD² smoke checks passed (`4.3s`). |
+| 2026-11-29 22:06 IST | `v2` `0.679` Post-Mortem & `v4` OOF | Isolated all 4 `v2` (`0.679`) bugs (`nlm-enc-v5` mutated DeBERTa base, Pre-V1 starving `V1`, `zscore_rows` margin compression, `0.64/0.65` double-Sinkhorn). `evaluate_v4_cpu_oof.py` (GPU XGB/MLP, `thr=0.70`, 5 Head+Tail 35k specialists) beat `0730_proxy` on all 4 regimes (`+0.0202` to `+0.0215`, `w_ens=0.22, w_fam=0.00`, `0` GLM flips). |
+| 2026-11-29 22:51 IST | **`Sprint-85 v4` Built & Verified** | Built `kaggle_dataset_sprint85_v4` (`3448.4 MB`, bundling pristine `microsoft/deberta-v3-large` `873,673,253` bytes) & `ntl_sprint85_v4_pristine_postv1.ipynb` (`34` cells, `47` `dataSources`, `group_sim=0.70`, `V1_DEADLINE_H=8.35`). Passed tamper-rejection, entropy-match, GLM-lock, `<=25%` flip cap & `cuda:0` Fold-0 parity (`deberta_v3 corr=0.999957`, `pairwise corr=0.999982`) in `36.2s`. |
 
 ---
 
