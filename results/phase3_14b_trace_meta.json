@@ -1,0 +1,32 @@
+{
+  "scorers": [
+    "gemma2_9b",
+    "llama31_8b",
+    "mistral_7b",
+    "qwen25_14b",
+    "qwen25_7b",
+    "qwen3_14b",
+    "qwen3_4b",
+    "qwen3_8b"
+  ],
+  "gpus": {
+    "qwen3_14b": "NVIDIA A100-SXM4-40GB",
+    "qwen25_14b": "NVIDIA A100-SXM4-40GB",
+    "qwen3_8b": "NVIDIA A100-SXM4-40GB",
+    "qwen3_emb8b": "NVIDIA A10"
+  },
+  "timings_s": {
+    "qwen3_14b": 227.19304609298706,
+    "qwen25_14b": 234.9466896057129,
+    "qwen3_8b": 138.92878460884094,
+    "qwen3_emb8b": 167.83907103538513
+  },
+  "shape": [
+    2699,
+    689
+  ],
+  "qwen3_emb_shape": [
+    2699,
+    4096
+  ]
+}

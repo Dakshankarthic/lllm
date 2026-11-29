@@ -1,0 +1,726 @@
+{
+  "official_train_rows": 2699,
+  "official_train_prompts": 150,
+  "ntl_open_pool_rows": 231036,
+  "flag_counts": {
+    "flag_gemini37_routing_risk": 0,
+    "flag_train_prompt_regen": 0,
+    "flag_near_train_prompt": 0,
+    "flag_kb_proxy": 87963,
+    "flag_kb_proxy_after_ruling": 21154
+  },
+  "strict_flag_ok_rows": 143073,
+  "strict_clean_rows": 35278,
+  "hard_cluster_top_clean_rows": 35243,
+  "gemini37_routing_risk_by_source": {
+    "alperen5252525/ntl-vertex-gemini-proxy-gpt-generations": {
+      "total": 704,
+      "risk_flagged": 0
+    },
+    "davidpiln/ntl-vertex-gemini-gen": {
+      "total": 2007,
+      "risk_flagged": 0
+    },
+    "lxdlxdlxd/ntl-synth-generations-v1": {
+      "total": 301,
+      "risk_flagged": 0
+    },
+    "prvsiyan/prvsiyans-extended-name-that-llm-dataset": {
+      "total": 266,
+      "risk_flagged": 0
+    },
+    "zeminglii/ntl-own-exact-route-generations": {
+      "total": 263,
+      "risk_flagged": 0
+    }
+  },
+  "passages_csv_summary": {
+    "total_rows": 15226,
+    "by_split": {
+      "new": 5400,
+      "new2": 4210,
+      "train_regen": 2700,
+      "train_regen_w1": 1726,
+      "proxy_v1": 720,
+      "new_kimi_nothink": 300,
+      "pilot_range": 170
+    },
+    "passes_funnel_by_split": {
+      "new": 5326,
+      "new2": 3454,
+      "new_kimi_nothink": 293,
+      "pilot_range": 161,
+      "proxy_v1": 702,
+      "train_regen": 2067,
+      "train_regen_w1": 1726
+    }
+  },
+  "drift_comparison": {
+    "claude-fable-5": {
+      "train": {
+        "count": 149,
+        "median_words": 102.0,
+        "em_dash_rate": 0.8322147651006712,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.0,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 24.41347681028889
+      },
+      "raw_pool": {
+        "count": 12773,
+        "median_words": 103.0,
+        "em_dash_rate": 0.7258279182650904,
+        "spaced_em_dash_rate": 0.0054020198856963905,
+        "curly_apos_rate": 0.0,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 23.169643460999996
+      },
+      "strict_clean_pool": {
+        "count": 2621,
+        "median_words": 108.0,
+        "em_dash_rate": 0.9271270507439908,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.0,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 25.0249827295516
+      },
+      "host_vs_pool_auc": 0.7647651006711409,
+      "em_dash_gap_before": 0.10638684683558075,
+      "em_dash_gap_after": 0.09491228564331966,
+      "curly_apos_gap_before": 0.0,
+      "curly_apos_gap_after": 0.0
+    },
+    "claude-opus-4-6": {
+      "train": {
+        "count": 150,
+        "median_words": 98.5,
+        "em_dash_rate": 0.7533333333333333,
+        "spaced_em_dash_rate": 0.26666666666666666,
+        "curly_apos_rate": 0.0,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 27.24675396825397
+      },
+      "raw_pool": {
+        "count": 11168,
+        "median_words": 105.0,
+        "em_dash_rate": 0.6327005730659025,
+        "spaced_em_dash_rate": 0.22949498567335244,
+        "curly_apos_rate": 0.0,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 25.65363226015989
+      },
+      "strict_clean_pool": {
+        "count": 1457,
+        "median_words": 106.0,
+        "em_dash_rate": 0.8572409059711736,
+        "spaced_em_dash_rate": 0.36032944406314343,
+        "curly_apos_rate": 0.0,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 28.90100221405987
+      },
+      "host_vs_pool_auc": 0.8033786666666667,
+      "em_dash_gap_before": 0.12063276026743075,
+      "em_dash_gap_after": 0.10390757263784034,
+      "curly_apos_gap_before": 0.0,
+      "curly_apos_gap_after": 0.0
+    },
+    "claude-opus-4-8": {
+      "train": {
+        "count": 150,
+        "median_words": 110.5,
+        "em_dash_rate": 0.6266666666666667,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.0,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 24.073223424723423
+      },
+      "raw_pool": {
+        "count": 12158,
+        "median_words": 105.0,
+        "em_dash_rate": 0.545484454680046,
+        "spaced_em_dash_rate": 0.0002467511103799967,
+        "curly_apos_rate": 0.0,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 23.80046543986579
+      },
+      "strict_clean_pool": {
+        "count": 1659,
+        "median_words": 123.0,
+        "em_dash_rate": 0.7860156720916215,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.0,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 25.257281764515035
+      },
+      "host_vs_pool_auc": 0.8139493333333332,
+      "em_dash_gap_before": 0.08118221198662068,
+      "em_dash_gap_after": 0.15934900542495478,
+      "curly_apos_gap_before": 0.0,
+      "curly_apos_gap_after": 0.0
+    },
+    "claude-opus-5": {
+      "train": {
+        "count": 150,
+        "median_words": 118.0,
+        "em_dash_rate": 0.8133333333333334,
+        "spaced_em_dash_rate": 0.25333333333333335,
+        "curly_apos_rate": 0.0,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 23.843770562770562
+      },
+      "raw_pool": {
+        "count": 9880,
+        "median_words": 105.0,
+        "em_dash_rate": 0.7186234817813765,
+        "spaced_em_dash_rate": 0.28380566801619433,
+        "curly_apos_rate": 0.0,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 22.575175670699274
+      },
+      "strict_clean_pool": {
+        "count": 1288,
+        "median_words": 127.0,
+        "em_dash_rate": 0.8913043478260869,
+        "spaced_em_dash_rate": 0.2251552795031056,
+        "curly_apos_rate": 0.0,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 23.72676698681905
+      },
+      "host_vs_pool_auc": 0.7471706666666666,
+      "em_dash_gap_before": 0.09470985155195688,
+      "em_dash_gap_after": 0.07797101449275357,
+      "curly_apos_gap_before": 0.0,
+      "curly_apos_gap_after": 0.0
+    },
+    "claude-sonnet-5": {
+      "train": {
+        "count": 150,
+        "median_words": 102.5,
+        "em_dash_rate": 0.7333333333333333,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.0,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 26.549050264550264
+      },
+      "raw_pool": {
+        "count": 13248,
+        "median_words": 110.0,
+        "em_dash_rate": 0.6881038647342995,
+        "spaced_em_dash_rate": 0.004755434782608696,
+        "curly_apos_rate": 0.004302536231884058,
+        "curly_dq_rate": 0.00037741545893719806,
+        "markdown_rate": 0.0,
+        "words_per_sent": 26.72905889162137
+      },
+      "strict_clean_pool": {
+        "count": 1868,
+        "median_words": 116.0,
+        "em_dash_rate": 0.8029978586723768,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.0,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 27.910546946213433
+      },
+      "host_vs_pool_auc": 0.8079386666666667,
+      "em_dash_gap_before": 0.04522946859903376,
+      "em_dash_gap_after": 0.06966452533904355,
+      "curly_apos_gap_before": 0.004302536231884058,
+      "curly_apos_gap_after": 0.0
+    },
+    "gemini-3.1-pro-preview": {
+      "train": {
+        "count": 150,
+        "median_words": 104.5,
+        "em_dash_rate": 0.0,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.06,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 20.241787157287156
+      },
+      "raw_pool": {
+        "count": 10513,
+        "median_words": 94.0,
+        "em_dash_rate": 0.0,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.3044801674117759,
+        "curly_dq_rate": 0.001236564253781033,
+        "markdown_rate": 0.0,
+        "words_per_sent": 19.87591159799952
+      },
+      "strict_clean_pool": {
+        "count": 1628,
+        "median_words": 107.0,
+        "em_dash_rate": 0.0,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.009828009828009828,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 19.783314541653443
+      },
+      "host_vs_pool_auc": 0.8193706666666667,
+      "em_dash_gap_before": 0.0,
+      "em_dash_gap_after": 0.0,
+      "curly_apos_gap_before": 0.24448016741177592,
+      "curly_apos_gap_after": 0.05017199017199017
+    },
+    "gemini-3.6-flash": {
+      "train": {
+        "count": 150,
+        "median_words": 95.5,
+        "em_dash_rate": 0.0,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.19333333333333333,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 24.679105820105818
+      },
+      "raw_pool": {
+        "count": 18447,
+        "median_words": 91.0,
+        "em_dash_rate": 0.0,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.32102780939990244,
+        "curly_dq_rate": 0.0017346994091180137,
+        "markdown_rate": 0.0,
+        "words_per_sent": 21.483183510627352
+      },
+      "strict_clean_pool": {
+        "count": 3048,
+        "median_words": 107.0,
+        "em_dash_rate": 0.0,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.1463254593175853,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 23.819635791264734
+      },
+      "host_vs_pool_auc": 0.8405413333333333,
+      "em_dash_gap_before": 0.0,
+      "em_dash_gap_after": 0.0,
+      "curly_apos_gap_before": 0.1276944760665691,
+      "curly_apos_gap_after": 0.04700787401574802
+    },
+    "gemini-3.7-flash": {
+      "train": {
+        "count": 150,
+        "median_words": 101.5,
+        "em_dash_rate": 0.006666666666666667,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.30666666666666664,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 23.903939153439158
+      },
+      "raw_pool": {
+        "count": 3541,
+        "median_words": 93.0,
+        "em_dash_rate": 0.0,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.37305845806269416,
+        "curly_dq_rate": 0.001412030499858797,
+        "markdown_rate": 0.0,
+        "words_per_sent": 22.364362852466495
+      },
+      "strict_clean_pool": {
+        "count": 859,
+        "median_words": 117.0,
+        "em_dash_rate": 0.0,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.26658905704307334,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 24.321496143876818
+      },
+      "host_vs_pool_auc": 0.8229786666666667,
+      "em_dash_gap_before": 0.006666666666666667,
+      "em_dash_gap_after": 0.006666666666666667,
+      "curly_apos_gap_before": 0.06639179139602752,
+      "curly_apos_gap_after": 0.0400776096235933
+    },
+    "gemini-3.8-flash": {
+      "train": {
+        "count": 150,
+        "median_words": 84.5,
+        "em_dash_rate": 0.0,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.24666666666666667,
+        "curly_dq_rate": 0.02,
+        "markdown_rate": 0.0,
+        "words_per_sent": 22.70341005291005
+      },
+      "raw_pool": {
+        "count": 23542,
+        "median_words": 92.0,
+        "em_dash_rate": 0.0,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.3947413133973324,
+        "curly_dq_rate": 0.01257327329878515,
+        "markdown_rate": 0.0,
+        "words_per_sent": 21.711267993084878
+      },
+      "strict_clean_pool": {
+        "count": 4242,
+        "median_words": 84.0,
+        "em_dash_rate": 0.0,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.1478076379066478,
+        "curly_dq_rate": 0.020037718057520037,
+        "markdown_rate": 0.0,
+        "words_per_sent": 22.242430186896243
+      },
+      "host_vs_pool_auc": 0.7837306666666666,
+      "em_dash_gap_before": 0.0,
+      "em_dash_gap_after": 0.0,
+      "curly_apos_gap_before": 0.14807464673066575,
+      "curly_apos_gap_after": 0.09885902876001887
+    },
+    "glm-5.3": {
+      "train": {
+        "count": 150,
+        "median_words": 97.0,
+        "em_dash_rate": 0.82,
+        "spaced_em_dash_rate": 0.03333333333333333,
+        "curly_apos_rate": 0.0,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 23.55474786324787
+      },
+      "raw_pool": {
+        "count": 12450,
+        "median_words": 99.0,
+        "em_dash_rate": 0.7246586345381526,
+        "spaced_em_dash_rate": 0.03076305220883534,
+        "curly_apos_rate": 0.0,
+        "curly_dq_rate": 8.032128514056225e-05,
+        "markdown_rate": 0.0,
+        "words_per_sent": 23.253380425507036
+      },
+      "strict_clean_pool": {
+        "count": 2913,
+        "median_words": 93.0,
+        "em_dash_rate": 0.9227600411946447,
+        "spaced_em_dash_rate": 0.03398558187435633,
+        "curly_apos_rate": 0.0,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 23.691851689714714
+      },
+      "host_vs_pool_auc": 0.7447306666666667,
+      "em_dash_gap_before": 0.09534136546184735,
+      "em_dash_gap_after": 0.10276004119464477,
+      "curly_apos_gap_before": 0.0,
+      "curly_apos_gap_after": 0.0
+    },
+    "glm-5.3-flash": {
+      "train": {
+        "count": 150,
+        "median_words": 114.5,
+        "em_dash_rate": 0.7933333333333333,
+        "spaced_em_dash_rate": 0.02,
+        "curly_apos_rate": 0.0,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 23.48601467051467
+      },
+      "raw_pool": {
+        "count": 12745,
+        "median_words": 105.0,
+        "em_dash_rate": 0.7413103177716752,
+        "spaced_em_dash_rate": 0.03311102393095332,
+        "curly_apos_rate": 0.0,
+        "curly_dq_rate": 7.846214201647705e-05,
+        "markdown_rate": 0.0,
+        "words_per_sent": 22.693292040187554
+      },
+      "strict_clean_pool": {
+        "count": 2897,
+        "median_words": 117.0,
+        "em_dash_rate": 0.845012081463583,
+        "spaced_em_dash_rate": 0.026924404556437694,
+        "curly_apos_rate": 0.0,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 24.224900303451392
+      },
+      "host_vs_pool_auc": 0.7394373333333334,
+      "em_dash_gap_before": 0.052023015561658115,
+      "em_dash_gap_after": 0.05167874813024964,
+      "curly_apos_gap_before": 0.0,
+      "curly_apos_gap_after": 0.0
+    },
+    "gpt-5.5": {
+      "train": {
+        "count": 150,
+        "median_words": 103.5,
+        "em_dash_rate": 0.13333333333333333,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.42,
+        "curly_dq_rate": 0.09333333333333334,
+        "markdown_rate": 0.0,
+        "words_per_sent": 26.272767195767198
+      },
+      "raw_pool": {
+        "count": 14315,
+        "median_words": 104.0,
+        "em_dash_rate": 0.13223891023402026,
+        "spaced_em_dash_rate": 0.00125742228431715,
+        "curly_apos_rate": 0.48990569332867623,
+        "curly_dq_rate": 0.26580509954593085,
+        "markdown_rate": 0.0,
+        "words_per_sent": 21.388439241027598
+      },
+      "strict_clean_pool": {
+        "count": 1433,
+        "median_words": 89.0,
+        "em_dash_rate": 0.12142358688066993,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.47662247034194,
+        "curly_dq_rate": 0.0851360781577111,
+        "markdown_rate": 0.0,
+        "words_per_sent": 25.507621178155024
+      },
+      "host_vs_pool_auc": 0.840608,
+      "em_dash_gap_before": 0.0010944230993130688,
+      "em_dash_gap_after": 0.011909746452663406,
+      "curly_apos_gap_before": 0.06990569332867624,
+      "curly_apos_gap_after": 0.05662247034194001
+    },
+    "gpt-5.6-luna": {
+      "train": {
+        "count": 150,
+        "median_words": 104.5,
+        "em_dash_rate": 0.36666666666666664,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.5133333333333333,
+        "curly_dq_rate": 0.10666666666666667,
+        "markdown_rate": 0.0,
+        "words_per_sent": 23.69753439153439
+      },
+      "raw_pool": {
+        "count": 18894,
+        "median_words": 105.0,
+        "em_dash_rate": 0.3190960093151265,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.5570022229279136,
+        "curly_dq_rate": 0.20202180586429555,
+        "markdown_rate": 0.0,
+        "words_per_sent": 19.307035080641704
+      },
+      "strict_clean_pool": {
+        "count": 1980,
+        "median_words": 101.0,
+        "em_dash_rate": 0.43282828282828284,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.5237373737373737,
+        "curly_dq_rate": 0.11717171717171718,
+        "markdown_rate": 0.0,
+        "words_per_sent": 23.526304440508984
+      },
+      "host_vs_pool_auc": 0.8024586666666667,
+      "em_dash_gap_before": 0.047570657351540147,
+      "em_dash_gap_after": 0.0661616161616162,
+      "curly_apos_gap_before": 0.04366888959458026,
+      "curly_apos_gap_after": 0.010404040404040416
+    },
+    "gpt-5.6-sol": {
+      "train": {
+        "count": 150,
+        "median_words": 113.0,
+        "em_dash_rate": 0.2733333333333333,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.5266666666666666,
+        "curly_dq_rate": 0.14666666666666667,
+        "markdown_rate": 0.0,
+        "words_per_sent": 24.83817195767196
+      },
+      "raw_pool": {
+        "count": 14720,
+        "median_words": 104.0,
+        "em_dash_rate": 0.20957880434782608,
+        "spaced_em_dash_rate": 0.0002717391304347826,
+        "curly_apos_rate": 0.5234375,
+        "curly_dq_rate": 0.20190217391304346,
+        "markdown_rate": 0.0,
+        "words_per_sent": 19.336425746723066
+      },
+      "strict_clean_pool": {
+        "count": 1376,
+        "median_words": 109.5,
+        "em_dash_rate": 0.3168604651162791,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.5210755813953488,
+        "curly_dq_rate": 0.13953488372093023,
+        "markdown_rate": 0.0,
+        "words_per_sent": 24.092112441821744
+      },
+      "host_vs_pool_auc": 0.823272,
+      "em_dash_gap_before": 0.06375452898550724,
+      "em_dash_gap_after": 0.04352713178294576,
+      "curly_apos_gap_before": 0.0032291666666666163,
+      "curly_apos_gap_after": 0.005591085271317797
+    },
+    "gpt-5.6-terra": {
+      "train": {
+        "count": 150,
+        "median_words": 100.5,
+        "em_dash_rate": 0.22666666666666666,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.4666666666666667,
+        "curly_dq_rate": 0.08,
+        "markdown_rate": 0.0,
+        "words_per_sent": 26.398476190476195
+      },
+      "raw_pool": {
+        "count": 15719,
+        "median_words": 103.0,
+        "em_dash_rate": 0.24867994147210382,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.5271327692601311,
+        "curly_dq_rate": 0.2007761307971245,
+        "markdown_rate": 0.0,
+        "words_per_sent": 21.014592640704368
+      },
+      "strict_clean_pool": {
+        "count": 1655,
+        "median_words": 103.0,
+        "em_dash_rate": 0.24652567975830816,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.5214501510574018,
+        "curly_dq_rate": 0.04350453172205438,
+        "markdown_rate": 0.0,
+        "words_per_sent": 25.95081274549553
+      },
+      "host_vs_pool_auc": 0.8211733333333333,
+      "em_dash_gap_before": 0.02201327480543716,
+      "em_dash_gap_after": 0.01985901309164151,
+      "curly_apos_gap_before": 0.06046610259346441,
+      "curly_apos_gap_after": 0.054783484390735104
+    },
+    "gpt-6-astra": {
+      "train": {
+        "count": 150,
+        "median_words": 106.0,
+        "em_dash_rate": 0.08666666666666667,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.44,
+        "curly_dq_rate": 0.07333333333333333,
+        "markdown_rate": 0.0,
+        "words_per_sent": 21.104611832611834
+      },
+      "raw_pool": {
+        "count": 11841,
+        "median_words": 104.0,
+        "em_dash_rate": 0.18385271514230217,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.6022295414238662,
+        "curly_dq_rate": 0.1816569546491006,
+        "markdown_rate": 0.0,
+        "words_per_sent": 18.12762681899796
+      },
+      "strict_clean_pool": {
+        "count": 1256,
+        "median_words": 98.0,
+        "em_dash_rate": 0.08837579617834394,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.4442675159235669,
+        "curly_dq_rate": 0.0517515923566879,
+        "markdown_rate": 0.0,
+        "words_per_sent": 21.11908980748551
+      },
+      "host_vs_pool_auc": 0.8388186666666667,
+      "em_dash_gap_before": 0.0971860484756355,
+      "em_dash_gap_after": 0.0017091295116772737,
+      "curly_apos_gap_before": 0.1622295414238662,
+      "curly_apos_gap_after": 0.004267515923566889
+    },
+    "kimi-k3": {
+      "train": {
+        "count": 150,
+        "median_words": 90.5,
+        "em_dash_rate": 0.52,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.32,
+        "curly_dq_rate": 0.09333333333333334,
+        "markdown_rate": 0.0,
+        "words_per_sent": 25.950187349687347
+      },
+      "raw_pool": {
+        "count": 10516,
+        "median_words": 98.0,
+        "em_dash_rate": 0.5705591479650057,
+        "spaced_em_dash_rate": 0.0098896918980601,
+        "curly_apos_rate": 0.32217573221757323,
+        "curly_dq_rate": 0.11458729554963865,
+        "markdown_rate": 0.0,
+        "words_per_sent": 21.525626605356774
+      },
+      "strict_clean_pool": {
+        "count": 2020,
+        "median_words": 92.0,
+        "em_dash_rate": 0.5846534653465346,
+        "spaced_em_dash_rate": 0.0004950495049504951,
+        "curly_apos_rate": 0.3717821782178218,
+        "curly_dq_rate": 0.1004950495049505,
+        "markdown_rate": 0.0,
+        "words_per_sent": 25.398713882377248
+      },
+      "host_vs_pool_auc": 0.7812373333333333,
+      "em_dash_gap_before": 0.05055914796500571,
+      "em_dash_gap_after": 0.0646534653465346,
+      "curly_apos_gap_before": 0.002175732217573223,
+      "curly_apos_gap_after": 0.05178217821782177
+    },
+    "qwen3.8-max": {
+      "train": {
+        "count": 150,
+        "median_words": 98.5,
+        "em_dash_rate": 0.03333333333333333,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.2866666666666667,
+        "curly_dq_rate": 0.006666666666666667,
+        "markdown_rate": 0.0,
+        "words_per_sent": 22.33143907943908
+      },
+      "raw_pool": {
+        "count": 4566,
+        "median_words": 99.0,
+        "em_dash_rate": 0.056723609286027155,
+        "spaced_em_dash_rate": 0.0015330705212439773,
+        "curly_apos_rate": 0.4664914586070959,
+        "curly_dq_rate": 0.06241787122207622,
+        "markdown_rate": 0.0,
+        "words_per_sent": 21.327390635718498
+      },
+      "strict_clean_pool": {
+        "count": 1078,
+        "median_words": 101.0,
+        "em_dash_rate": 0.02411873840445269,
+        "spaced_em_dash_rate": 0.0,
+        "curly_apos_rate": 0.17532467532467533,
+        "curly_dq_rate": 0.0,
+        "markdown_rate": 0.0,
+        "words_per_sent": 22.736783259000326
+      },
+      "host_vs_pool_auc": 0.7555040000000001,
+      "em_dash_gap_before": 0.02339027595269382,
+      "em_dash_gap_after": 0.009214594928880642,
+      "curly_apos_gap_before": 0.17982479194042922,
+      "curly_apos_gap_after": 0.11134199134199135
+    }
+  }
+}

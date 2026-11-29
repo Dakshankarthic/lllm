@@ -1,0 +1,30 @@
+{
+  "models": [
+    "gpt2",
+    "EleutherAI/pythia-160m"
+  ],
+  "timings_s": {
+    "gpt2": 211.5224151611328,
+    "pythia160": 144.56735134124756
+  },
+  "n_basic_feats": 38,
+  "n_trace_feats": 124,
+  "standalone_basic19_ba": 0.1770867511807109,
+  "standalone_trace_menger_ba": 0.17372607506835697,
+  "trace_over_basic_delta": -0.0033606761123539386,
+  "cluster_comparison": {
+    "gemini_flash": {
+      "basic_19": 0.44,
+      "trace_menger": 0.45999999999999996,
+      "delta": 0.019999999999999962
+    },
+    "openai_core": {
+      "basic_19": 0.33666666666666667,
+      "trace_menger": 0.33,
+      "delta": -0.006666666666666654
+    }
+  },
+  "regB_base_ba": 0.6842480735769327,
+  "regB_plus_2small_trace_ba": 0.6790653740989311,
+  "elapsed_s": 413.6152358055115
+}

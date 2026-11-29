@@ -1,0 +1,29 @@
+{
+  "models": [
+    "unsloth/gemma-2-9b",
+    "Qwen/Qwen3-4B-Base",
+    "Qwen/Qwen2.5-7B",
+    "unsloth/Meta-Llama-3.1-8B",
+    "unsloth/mistral-7b-v0.3"
+  ],
+  "gpus": {
+    "gemma2_9b": "NVIDIA A10",
+    "qwen3_4b": "NVIDIA A10G",
+    "qwen25_7b": "NVIDIA A10G",
+    "llama31_8b": "NVIDIA A10G",
+    "mistral_7b": "NVIDIA A10G"
+  },
+  "timings_s": {
+    "gemma2_9b": 256.5450496673584,
+    "qwen3_4b": 148.43120193481445,
+    "qwen25_7b": 228.73106861114502,
+    "llama31_8b": 241.53169560432434,
+    "mistral_7b": 215.23875546455383
+  },
+  "shape": [
+    2699,
+    371
+  ],
+  "standalone_lr_basic19_ba": 0.189691772309222,
+  "standalone_lr_trace_menger_ratios_ba": 0.18932388764603533
+}

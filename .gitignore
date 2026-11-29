@@ -1,0 +1,27 @@
+# Large model weights, binary caches, and packaged archives (>100 MB GitHub limit)
+*.safetensors
+*.pt
+*.pth
+*.bin
+*.gguf
+*.zip
+*.tar
+*.tar.gz
+*.parquet
+*.npz
+*.npy
+
+# Generated dataset bundle & temporary packaging artifacts
+kaggle_dataset_sprint85_v*/
+modal_phase2/bundle/
+results/ledger_entries/
+
+# Python cache & editor scratch
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.ipynb_checkpoints/
+.vscode/
+*.tmp
+*.log

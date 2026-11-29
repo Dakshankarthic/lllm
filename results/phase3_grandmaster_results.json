@@ -1,0 +1,571 @@
+{
+  "qwen3_emb_cluster_ari": 0.995615058427911,
+  "track_a_8llm_raw_ba": 0.2137757892120308,
+  "track_a_8llm_centered_ba": 0.2823166790952026,
+  "track_a_10llm_raw_ba": 0.4090156599552573,
+  "track_a_10llm_centered_ba": 0.4897936863037535,
+  "track_a_10llm_mlp_ba": 0.43607506835694754,
+  "backbones": {
+    "deberta_v3_multires": {
+      "plain_ba": 0.4657171265224957,
+      "oracle_cent_head_ba": 0.5345960725826497,
+      "qcluster_mix_ba": 0.49498632861048975
+    },
+    "llama31_8b_multires": {
+      "plain_ba": 0.5289758886403182,
+      "oracle_cent_head_ba": 0.6220233656475267,
+      "qcluster_mix_ba": 0.5693785732040766
+    },
+    "gemma2_9b_multires": {
+      "plain_ba": 0.5208451404424559,
+      "oracle_cent_head_ba": 0.6116355953268706,
+      "qcluster_mix_ba": 0.5660526969922944
+    },
+    "qwen3_8b_multiview": {
+      "plain_ba": 0.5056350981854337,
+      "oracle_cent_head_ba": 0.553442704449416,
+      "qcluster_mix_ba": 0.5297240865026102
+    }
+  },
+  "pairwise_deberta": {
+    "overall_ba": 0.3520606512552822,
+    "gemini_flash_within_ba": 0.5444444444444444,
+    "openai_core_within_ba": 0.52,
+    "fable_glm_within_ba": 0.436882923191648,
+    "kimi_gpt_within_ba": 0.78
+  },
+  "track_s_v2_svc4_ba": 0.49010439970171515,
+  "pure_nonpublic_single_ba": 0.6190529455630127,
+  "pure_nonpublic_sinkhorn_ba": 0.7368729803629134,
+  "gauss_two_way_inferred_ba": 0.7887919463087248,
+  "gauss_two_way_oracle_ba": 0.7891623166790952,
+  "meta_stacker_ba": 0.7639323887646035,
+  "phase3_single_passage_ba": 0.7650410141685309,
+  "phase3_final_inferred_ba": 0.8602908277404923,
+  "phase3_final_oracle_ba": 0.8521451652995277,
+  "chosen_fold_cfgs": [
+    {
+      "blend": [
+        0.55,
+        0.25,
+        0.2,
+        0.0
+      ],
+      "sinkhorn": [
+        0.2,
+        1.02,
+        0.85
+      ],
+      "tr_score": 0.8605083395421818
+    },
+    {
+      "blend": [
+        0.55,
+        0.25,
+        0.2,
+        0.0
+      ],
+      "sinkhorn": [
+        0.2,
+        1.02,
+        0.85
+      ],
+      "tr_score": 0.861010259475631
+    },
+    {
+      "blend": [
+        0.55,
+        0.25,
+        0.2,
+        0.0
+      ],
+      "sinkhorn": [
+        0.2,
+        1.02,
+        0.85
+      ],
+      "tr_score": 0.8543834807582562
+    },
+    {
+      "blend": [
+        0.55,
+        0.25,
+        0.2,
+        0.0
+      ],
+      "sinkhorn": [
+        0.2,
+        1.02,
+        0.85
+      ],
+      "tr_score": 0.8544321544707942
+    },
+    {
+      "blend": [
+        0.55,
+        0.25,
+        0.2,
+        0.0
+      ],
+      "sinkhorn": [
+        0.2,
+        1.02,
+        0.85
+      ],
+      "tr_score": 0.8627120844012781
+    }
+  ],
+  "mc_50_draws": {
+    "BaseBlend": {
+      "mean": 0.690985962094941,
+      "std": 0.010310817414735624
+    },
+    "SinglePassage_Phase3": {
+      "mean": 0.7636329911390268,
+      "std": 0.009888565677040493
+    },
+    "PureNonPublic_Phase3": {
+      "mean": 0.6855334943529853,
+      "std": 0.014210765967627603
+    },
+    "Grandmaster_Phase3_InferredQ": {
+      "mean": 0.8139339183083688,
+      "std": 0.009858127733517161
+    }
+  },
+  "per_class_recall": {
+    "claude-fable-5": {
+      "base_blend": 0.4697986577181208,
+      "phase3_gm": 0.785234899328859,
+      "delta": 0.31543624161073824
+    },
+    "claude-opus-4-6": {
+      "base_blend": 0.8466666666666667,
+      "phase3_gm": 0.94,
+      "delta": 0.09333333333333327
+    },
+    "claude-opus-4-8": {
+      "base_blend": 0.7266666666666667,
+      "phase3_gm": 0.8666666666666667,
+      "delta": 0.14
+    },
+    "claude-opus-5": {
+      "base_blend": 0.8733333333333333,
+      "phase3_gm": 0.9733333333333334,
+      "delta": 0.10000000000000009
+    },
+    "claude-sonnet-5": {
+      "base_blend": 0.7533333333333333,
+      "phase3_gm": 0.9133333333333333,
+      "delta": 0.16000000000000003
+    },
+    "gemini-3.1-pro-preview": {
+      "base_blend": 0.8866666666666667,
+      "phase3_gm": 0.9733333333333334,
+      "delta": 0.08666666666666667
+    },
+    "gemini-3.6-flash": {
+      "base_blend": 0.7666666666666667,
+      "phase3_gm": 0.9,
+      "delta": 0.1333333333333333
+    },
+    "gemini-3.7-flash": {
+      "base_blend": 0.47333333333333333,
+      "phase3_gm": 0.68,
+      "delta": 0.20666666666666672
+    },
+    "gemini-3.8-flash": {
+      "base_blend": 0.6266666666666667,
+      "phase3_gm": 0.7466666666666667,
+      "delta": 0.12
+    },
+    "glm-5.3": {
+      "base_blend": 0.5466666666666666,
+      "phase3_gm": 0.8533333333333334,
+      "delta": 0.30666666666666675
+    },
+    "glm-5.3-flash": {
+      "base_blend": 0.6266666666666667,
+      "phase3_gm": 0.8933333333333333,
+      "delta": 0.2666666666666666
+    },
+    "gpt-5.5": {
+      "base_blend": 0.6933333333333334,
+      "phase3_gm": 0.86,
+      "delta": 0.16666666666666663
+    },
+    "gpt-5.6-luna": {
+      "base_blend": 0.66,
+      "phase3_gm": 0.84,
+      "delta": 0.17999999999999994
+    },
+    "gpt-5.6-sol": {
+      "base_blend": 0.6,
+      "phase3_gm": 0.8066666666666666,
+      "delta": 0.20666666666666667
+    },
+    "gpt-5.6-terra": {
+      "base_blend": 0.64,
+      "phase3_gm": 0.7866666666666666,
+      "delta": 0.1466666666666666
+    },
+    "gpt-6-astra": {
+      "base_blend": 0.8666666666666667,
+      "phase3_gm": 0.9666666666666667,
+      "delta": 0.09999999999999998
+    },
+    "kimi-k3": {
+      "base_blend": 0.5733333333333334,
+      "phase3_gm": 0.7866666666666666,
+      "delta": 0.21333333333333326
+    },
+    "qwen3.8-max": {
+      "base_blend": 0.8333333333333334,
+      "phase3_gm": 0.9133333333333333,
+      "delta": 0.07999999999999996
+    }
+  },
+  "modal_spend_ledger": {
+    "max_budget_usd": 25.0,
+    "total_estimated_usd": 20.8703,
+    "entries": [
+      {
+        "ts": "2026-11-29 00:52:06",
+        "job": "track_a_gemma2_9b",
+        "gpu": "NVIDIA A10",
+        "seconds": 256.55,
+        "rate_per_s_all_in": 0.0003519,
+        "estimated_usd": 0.1403
+      },
+      {
+        "ts": "2026-11-29 00:52:06",
+        "job": "track_a_qwen3_4b",
+        "gpu": "NVIDIA A10G",
+        "seconds": 148.43,
+        "rate_per_s_all_in": 0.0003519,
+        "estimated_usd": 0.0522
+      },
+      {
+        "ts": "2026-11-29 00:52:06",
+        "job": "track_a_qwen25_7b",
+        "gpu": "NVIDIA A10G",
+        "seconds": 228.73,
+        "rate_per_s_all_in": 0.0003519,
+        "estimated_usd": 0.0805
+      },
+      {
+        "ts": "2026-11-29 00:54:15",
+        "job": "track_a_llama31_8b",
+        "gpu": "NVIDIA A10G",
+        "seconds": 241.53,
+        "rate_per_s_all_in": 0.0003519,
+        "estimated_usd": 0.085
+      },
+      {
+        "ts": "2026-11-29 00:54:15",
+        "job": "track_a_mistral_7b",
+        "gpu": "NVIDIA A10G",
+        "seconds": 215.24,
+        "rate_per_s_all_in": 0.0003519,
+        "estimated_usd": 0.0757
+      },
+      {
+        "ts": "2026-11-29 00:57:55",
+        "job": "deberta_warmup",
+        "gpu": "NVIDIA A10",
+        "seconds": 485.24,
+        "rate_per_s_all_in": 0.0003519,
+        "estimated_usd": 0.2208
+      },
+      {
+        "ts": "2026-11-29 00:58:04",
+        "job": "llama31_oom_attempt1",
+        "gpu": "A100-40GB",
+        "seconds": 112.0,
+        "rate_per_s_all_in": 0.0006704,
+        "estimated_usd": 0.0751
+      },
+      {
+        "ts": "2026-11-29 01:11:21",
+        "job": "llama31_warmup",
+        "gpu": "NVIDIA A100-SXM4-40GB",
+        "seconds": 756.77,
+        "rate_per_s_all_in": 0.0006704,
+        "estimated_usd": 0.5074
+      },
+      {
+        "ts": "2026-11-29 01:13:34",
+        "job": "deberta_v3_multires_fold0",
+        "gpu": "NVIDIA L4",
+        "seconds": 653.6,
+        "rate_per_s_all_in": 0.0002553,
+        "estimated_usd": 0.1669
+      },
+      {
+        "ts": "2026-11-29 01:13:34",
+        "job": "deberta_v3_multires_fold1",
+        "gpu": "NVIDIA A10",
+        "seconds": 437.92,
+        "rate_per_s_all_in": 0.0003519,
+        "estimated_usd": 0.1541
+      },
+      {
+        "ts": "2026-11-29 01:13:34",
+        "job": "deberta_v3_multires_fold2",
+        "gpu": "NVIDIA A10",
+        "seconds": 437.76,
+        "rate_per_s_all_in": 0.0003519,
+        "estimated_usd": 0.154
+      },
+      {
+        "ts": "2026-11-29 01:13:35",
+        "job": "deberta_v3_multires_fold3",
+        "gpu": "NVIDIA A10",
+        "seconds": 434.96,
+        "rate_per_s_all_in": 0.0003519,
+        "estimated_usd": 0.1531
+      },
+      {
+        "ts": "2026-11-29 01:13:35",
+        "job": "deberta_v3_multires_fold4",
+        "gpu": "NVIDIA A10",
+        "seconds": 435.43,
+        "rate_per_s_all_in": 0.0003519,
+        "estimated_usd": 0.1532
+      },
+      {
+        "ts": "2026-11-29 01:15:37",
+        "job": "gemma2_warmup",
+        "gpu": "NVIDIA A100-SXM4-40GB",
+        "seconds": 1008.94,
+        "rate_per_s_all_in": 0.0006704,
+        "estimated_usd": 0.6764
+      },
+      {
+        "ts": "2026-11-29 11:24:59",
+        "job": "interrupted_folds_restart",
+        "gpu": "A100-40GB",
+        "seconds": 4460.0,
+        "rate_per_s_all_in": 0.0006704,
+        "estimated_usd": 2.9902
+      },
+      {
+        "ts": "2026-11-29 11:42:40",
+        "job": "llama31_8b_multires_fold0",
+        "gpu": "NVIDIA A100-SXM4-40GB",
+        "seconds": 829.1,
+        "rate_per_s_all_in": 0.0006704,
+        "estimated_usd": 0.5559
+      },
+      {
+        "ts": "2026-11-29 11:42:41",
+        "job": "llama31_8b_multires_fold1",
+        "gpu": "NVIDIA A100-SXM4-80GB",
+        "seconds": 771.97,
+        "rate_per_s_all_in": 0.0007981,
+        "estimated_usd": 0.6161
+      },
+      {
+        "ts": "2026-11-29 11:42:43",
+        "job": "llama31_8b_multires_fold2",
+        "gpu": "NVIDIA A100-SXM4-80GB",
+        "seconds": 770.42,
+        "rate_per_s_all_in": 0.0007981,
+        "estimated_usd": 0.6149
+      },
+      {
+        "ts": "2026-11-29 11:42:45",
+        "job": "llama31_8b_multires_fold3",
+        "gpu": "NVIDIA A100-SXM4-80GB",
+        "seconds": 777.3,
+        "rate_per_s_all_in": 0.0007981,
+        "estimated_usd": 0.6204
+      },
+      {
+        "ts": "2026-11-29 11:42:46",
+        "job": "llama31_8b_multires_fold4",
+        "gpu": "NVIDIA A100-SXM4-80GB",
+        "seconds": 771.95,
+        "rate_per_s_all_in": 0.0007981,
+        "estimated_usd": 0.6161
+      },
+      {
+        "ts": "2026-11-29 11:46:22",
+        "job": "gemma2_9b_multires_fold0",
+        "gpu": "NVIDIA A100-SXM4-40GB",
+        "seconds": 1150.46,
+        "rate_per_s_all_in": 0.0006704,
+        "estimated_usd": 0.7713
+      },
+      {
+        "ts": "2026-11-29 12:11:03",
+        "job": "gemma2_9b_multires_fold1",
+        "gpu": "NVIDIA A100-SXM4-40GB",
+        "seconds": 1140.41,
+        "rate_per_s_all_in": 0.0006704,
+        "estimated_usd": 0.7646
+      },
+      {
+        "ts": "2026-11-29 12:11:05",
+        "job": "gemma2_9b_multires_fold2",
+        "gpu": "NVIDIA A100-SXM4-40GB",
+        "seconds": 1140.15,
+        "rate_per_s_all_in": 0.0006704,
+        "estimated_usd": 0.7644
+      },
+      {
+        "ts": "2026-11-29 12:11:07",
+        "job": "gemma2_9b_multires_fold3",
+        "gpu": "NVIDIA A100-SXM4-40GB",
+        "seconds": 1143.13,
+        "rate_per_s_all_in": 0.0006704,
+        "estimated_usd": 0.7664
+      },
+      {
+        "ts": "2026-11-29 12:11:09",
+        "job": "gemma2_9b_multires_fold4",
+        "gpu": "NVIDIA A100-SXM4-40GB",
+        "seconds": 1139.65,
+        "rate_per_s_all_in": 0.0006704,
+        "estimated_usd": 0.7641
+      },
+      {
+        "ts": "2026-11-29 13:26:43",
+        "job": "phase3_qwen3_14b",
+        "gpu": "NVIDIA A100-SXM4-40GB",
+        "seconds": 227.19,
+        "rate_per_s_all_in": 0.0006704,
+        "estimated_usd": 0.1523
+      },
+      {
+        "ts": "2026-11-29 13:26:51",
+        "job": "phase3_qwen25_14b",
+        "gpu": "NVIDIA A100-SXM4-40GB",
+        "seconds": 234.95,
+        "rate_per_s_all_in": 0.0006704,
+        "estimated_usd": 0.1575
+      },
+      {
+        "ts": "2026-11-29 13:26:51",
+        "job": "phase3_qwen3_8b",
+        "gpu": "NVIDIA A100-SXM4-40GB",
+        "seconds": 138.93,
+        "rate_per_s_all_in": 0.0006704,
+        "estimated_usd": 0.0931
+      },
+      {
+        "ts": "2026-11-29 13:27:01",
+        "job": "phase3_qwen3_emb8b",
+        "gpu": "NVIDIA A10",
+        "seconds": 167.84,
+        "rate_per_s_all_in": 0.0003519,
+        "estimated_usd": 0.0591
+      },
+      {
+        "ts": "2026-11-29 13:38:21",
+        "job": "qwen3_8b_multiview_warmup",
+        "gpu": "NVIDIA A100-SXM4-40GB",
+        "seconds": 911.32,
+        "rate_per_s_all_in": 0.0006704,
+        "estimated_usd": 0.611
+      },
+      {
+        "ts": "2026-11-29 13:38:23",
+        "job": "deberta_pairwise_warmup",
+        "gpu": "NVIDIA A10",
+        "seconds": 381.03,
+        "rate_per_s_all_in": 0.0003519,
+        "estimated_usd": 0.1341
+      },
+      {
+        "ts": "2026-11-29 13:50:49",
+        "job": "deberta_pairwise_fold0",
+        "gpu": "NVIDIA A100 80GB PCIe",
+        "seconds": 709.45,
+        "rate_per_s_all_in": 0.0007981,
+        "estimated_usd": 0.5662
+      },
+      {
+        "ts": "2026-11-29 13:55:32",
+        "job": "qwen3_8b_multiview_fold0",
+        "gpu": "NVIDIA A100-SXM4-80GB",
+        "seconds": 836.16,
+        "rate_per_s_all_in": 0.0007981,
+        "estimated_usd": 0.6673
+      },
+      {
+        "ts": "2026-11-29 13:55:35",
+        "job": "qwen3_8b_multiview_fold1",
+        "gpu": "NVIDIA A100-SXM4-80GB",
+        "seconds": 839.38,
+        "rate_per_s_all_in": 0.0007981,
+        "estimated_usd": 0.6699
+      },
+      {
+        "ts": "2026-11-29 13:56:12",
+        "job": "qwen3_8b_multiview_fold2",
+        "gpu": "NVIDIA A100-SXM4-40GB",
+        "seconds": 904.23,
+        "rate_per_s_all_in": 0.0006704,
+        "estimated_usd": 0.6062
+      },
+      {
+        "ts": "2026-11-29 13:58:52",
+        "job": "qwen3_8b_multiview_fold3",
+        "gpu": "NVIDIA A100-SXM4-40GB",
+        "seconds": 908.64,
+        "rate_per_s_all_in": 0.0006704,
+        "estimated_usd": 0.6092
+      },
+      {
+        "ts": "2026-11-29 13:58:55",
+        "job": "qwen3_8b_multiview_fold4",
+        "gpu": "NVIDIA A100-SXM4-40GB",
+        "seconds": 923.94,
+        "rate_per_s_all_in": 0.0006704,
+        "estimated_usd": 0.6195
+      },
+      {
+        "ts": "2026-11-29 14:16:06",
+        "job": "deberta_pairwise_l4_timeout_allowance",
+        "gpu": "L4",
+        "seconds": 0.0,
+        "rate_per_s_all_in": 0.0002553,
+        "estimated_usd": 1.4
+      },
+      {
+        "ts": "2026-11-29 14:30:31",
+        "job": "deberta_pairwise_fold1",
+        "gpu": "NVIDIA A100-SXM4-40GB",
+        "seconds": 738.43,
+        "rate_per_s_all_in": 0.0006704,
+        "estimated_usd": 0.4951
+      },
+      {
+        "ts": "2026-11-29 14:30:47",
+        "job": "deberta_pairwise_fold3",
+        "gpu": "NVIDIA A100-SXM4-40GB",
+        "seconds": 738.58,
+        "rate_per_s_all_in": 0.0006704,
+        "estimated_usd": 0.4952
+      },
+      {
+        "ts": "2026-11-29 14:30:47",
+        "job": "deberta_pairwise_fold2",
+        "gpu": "NVIDIA A100-SXM4-40GB",
+        "seconds": 738.58,
+        "rate_per_s_all_in": 0.0006704,
+        "estimated_usd": 0.4952
+      },
+      {
+        "ts": "2026-11-29 14:30:47",
+        "job": "deberta_pairwise_fold4",
+        "gpu": "NVIDIA A100-SXM4-40GB",
+        "seconds": 746.18,
+        "rate_per_s_all_in": 0.0006704,
+        "estimated_usd": 0.5003
+      }
+    ]
+  },
+  "elapsed_s": 668.0914199352264
+}

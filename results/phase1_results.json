@@ -1,0 +1,228 @@
+{
+  "device": "cuda",
+  "elapsed_s": 1363.2799625396729,
+  "track0": {
+    "q8_plain": 0.6516355953268704,
+    "q8_centered": 0.6438752174993785,
+    "wemm_plain": 0.6212527964205816,
+    "wemm_centered": 0.6168108376833209,
+    "held_pb115": 0.6886925180213771,
+    "ext_off": 0.38301019139945314,
+    "ext_svm": 0.3726199353716132,
+    "BaseBlend": 0.692396221725081
+  },
+  "trackS": {
+    "from_scratch_lr": 0.47083768332090475,
+    "from_scratch_xgb_cuda": 0.3996743723589361,
+    "from_scratch_mlp_cuda": 0.44304001988565744,
+    "TrackS_FromScratch_Plain": 0.49491424310216253,
+    "TrackS_FromScratch_ClusterTypo": 0.5327119065374099
+  },
+  "trackF": {
+    "oof_lr": 0.7116753666418095,
+    "oof_xgb_cuda": 0.7246457867263236,
+    "oof_mlp_cuda": 0.6990554312701964,
+    "meta_ensemble_raw": 0.7264951528709918,
+    "meta_ensemble_calibrated": 0.7268655232413622,
+    "TrackF_MetaTypo": 0.7264951528709918,
+    "TrackFS_Combined": 0.7309346259010688
+  },
+  "trackE": {
+    "gemini_flash": {
+      "base_trackF_within_ba": 0.6577777777777778,
+      "n_rows": 450,
+      "official_only": 0.4511111111111111,
+      "raw_external": 0.5266666666666667,
+      "strict_clean_external": 0.5711111111111111
+    },
+    "openai_core": {
+      "base_trackF_within_ba": 0.7216666666666667,
+      "n_rows": 600,
+      "official_only": 0.42166666666666663,
+      "raw_external": 0.4583333333333333,
+      "strict_clean_external": 0.5366666666666666
+    },
+    "fable_glm": {
+      "base_trackF_within_ba": 0.779358687546607,
+      "n_rows": 449,
+      "official_only": 0.7504697986577181,
+      "raw_external": 0.7703803131991052,
+      "strict_clean_external": 0.7927367636092469
+    },
+    "kimi_gpt": {
+      "base_trackF_within_ba": 0.8766666666666667,
+      "n_rows": 300,
+      "official_only": 0.7166666666666667,
+      "raw_external": 0.6966666666666667,
+      "strict_clean_external": 0.7233333333333334
+    },
+    "integrated_18way_ba": 0.7327939348744716
+  },
+  "trackB": {
+    "inferred_soft_repulsion": 0.7465026099925428,
+    "inferred_set_transformer_cuda": 0.6616529952771564,
+    "inferred_hybrid_set_soft": 0.7050111856823267,
+    "inferred_hungarian": 0.8324857071836937,
+    "oracle_prompt_soft_repulsion": 0.7498334576186925,
+    "oracle_prompt_hungarian": 0.8524931643052447
+  },
+  "mc_imbalanced_partial_simulator": {
+    "BaseBlend": {
+      "mean": 0.6923785527657788,
+      "std": 0.01016508439412402
+    },
+    "TrackS_Plain": {
+      "mean": 0.49538657794509794,
+      "std": 0.009993495152951871
+    },
+    "TrackS_ClusterTypo": {
+      "mean": 0.5338990624073396,
+      "std": 0.009956263002081758
+    },
+    "TrackF_MetaTypo": {
+      "mean": 0.725880438314345,
+      "std": 0.010769414095443448
+    },
+    "TrackFS_Combined": {
+      "mean": 0.7302049148204486,
+      "std": 0.01077742614404909
+    },
+    "TrackFE_WithSpec": {
+      "mean": 0.7324576975166941,
+      "std": 0.010793095191777789
+    },
+    "TrackB_SetTrans_Inf": {
+      "mean": 0.6607309552901782,
+      "std": 0.012880722088758753
+    },
+    "TrackB_Hybrid_Inf": {
+      "mean": 0.7043955558344872,
+      "std": 0.012312886894925911
+    },
+    "base_hungarian_inferred": {
+      "mean": 0.7685743098947339,
+      "std": 0.011120606806989345
+    },
+    "trackF_hungarian_inferred": {
+      "mean": 0.781464513523909,
+      "std": 0.013655233486899074
+    },
+    "trackF_soft_inferred": {
+      "mean": 0.7406905964318061,
+      "std": 0.011267487425543869
+    }
+  },
+  "per_class_recall": {
+    "claude-fable-5": {
+      "base_blend": 0.4697986577181208,
+      "track_f_b": 0.5302013422818792,
+      "delta": 0.06040268456375841
+    },
+    "claude-opus-4-6": {
+      "base_blend": 0.8466666666666667,
+      "track_f_b": 0.86,
+      "delta": 0.013333333333333308
+    },
+    "claude-opus-4-8": {
+      "base_blend": 0.7266666666666667,
+      "track_f_b": 0.74,
+      "delta": 0.013333333333333308
+    },
+    "claude-opus-5": {
+      "base_blend": 0.8733333333333333,
+      "track_f_b": 0.8533333333333334,
+      "delta": -0.019999999999999907
+    },
+    "claude-sonnet-5": {
+      "base_blend": 0.7533333333333333,
+      "track_f_b": 0.7266666666666667,
+      "delta": -0.026666666666666616
+    },
+    "gemini-3.1-pro-preview": {
+      "base_blend": 0.8866666666666667,
+      "track_f_b": 0.9133333333333333,
+      "delta": 0.026666666666666616
+    },
+    "gemini-3.6-flash": {
+      "base_blend": 0.7666666666666667,
+      "track_f_b": 0.7733333333333333,
+      "delta": 0.006666666666666599
+    },
+    "gemini-3.7-flash": {
+      "base_blend": 0.47333333333333333,
+      "track_f_b": 0.49333333333333335,
+      "delta": 0.020000000000000018
+    },
+    "gemini-3.8-flash": {
+      "base_blend": 0.6266666666666667,
+      "track_f_b": 0.52,
+      "delta": -0.10666666666666669
+    },
+    "glm-5.3": {
+      "base_blend": 0.5466666666666666,
+      "track_f_b": 0.7066666666666667,
+      "delta": 0.16000000000000003
+    },
+    "glm-5.3-flash": {
+      "base_blend": 0.6266666666666667,
+      "track_f_b": 0.7466666666666667,
+      "delta": 0.12
+    },
+    "gpt-5.5": {
+      "base_blend": 0.6933333333333334,
+      "track_f_b": 0.6866666666666666,
+      "delta": -0.00666666666666671
+    },
+    "gpt-5.6-luna": {
+      "base_blend": 0.66,
+      "track_f_b": 0.6266666666666667,
+      "delta": -0.033333333333333326
+    },
+    "gpt-5.6-sol": {
+      "base_blend": 0.6,
+      "track_f_b": 0.6333333333333333,
+      "delta": 0.033333333333333326
+    },
+    "gpt-5.6-terra": {
+      "base_blend": 0.64,
+      "track_f_b": 0.5733333333333334,
+      "delta": -0.06666666666666665
+    },
+    "gpt-6-astra": {
+      "base_blend": 0.8666666666666667,
+      "track_f_b": 0.92,
+      "delta": 0.053333333333333344
+    },
+    "kimi-k3": {
+      "base_blend": 0.5733333333333334,
+      "track_f_b": 0.5866666666666667,
+      "delta": 0.013333333333333308
+    },
+    "qwen3.8-max": {
+      "base_blend": 0.8333333333333334,
+      "track_f_b": 0.8,
+      "delta": -0.033333333333333326
+    }
+  },
+  "fold_scores_trackS": [
+    0.5296296296296297,
+    0.5444444444444445,
+    0.5296296296296297,
+    0.5377394636015326,
+    0.5222222222222221
+  ],
+  "fold_scores_trackF": [
+    0.7055555555555555,
+    0.7351851851851853,
+    0.7240740740740741,
+    0.7250319284802044,
+    0.7425925925925926
+  ],
+  "fold_scores_trackB_hybrid": [
+    0.6907407407407407,
+    0.6944444444444445,
+    0.7092592592592593,
+    0.7139208173690933,
+    0.7166666666666666
+  ]
+}
