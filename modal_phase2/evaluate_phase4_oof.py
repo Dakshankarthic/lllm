@@ -261,26 +261,38 @@ def main():
     print(f"Stanford 4-View String-Kernel MMD BA: {ba_mmd:.5f}")
 
     # Pillar 7B: Contrastive Sibling-ATLAS (Qwen3-4B-Base)
-    az = np.load(CKPT_DIR / "qwen3_4b_sibling_atlas/oof.npz", allow_pickle=True)
-    assert (az["ids"].astype(str) == tr["id"].astype(str).values).all()
-    a_lbls = [str(x) for x in az["labels"]]
-    perm_a = [a_lbls.index(l) for l in labels]
-    atlas_raw = az["scores"][:, perm_a, :].astype(np.float64)  # (N, 18, 5)
-    atlas_c = atlas_raw - atlas_raw.mean(axis=1, keepdims=True)
-    ba_atlas_t2 = float(balanced_accuracy_score(y, atlas_c[:, :, 2].argmax(1)))
-    ba_atlas_lp = float(balanced_accuracy_score(y, atlas_c[:, :, 0].argmax(1)))
-
-    lp_atlas_raw, lp_atlas_cen, lp_atlas_mlp = fit_oof_tabular_clustered(
-        atlas_c.reshape(len(tr), -1).astype(np.float32), y, folds, tr_qcl, val_qcl, c_lr=0.04, with_mlp=True, seed=66,
-    )
-    ba_atlas_cal = float(balanced_accuracy_score(y, lp_atlas_cen.argmax(1)))
-    atlas_within = {}
-    for cname, members in SIBLING_CLUSTERS.items():
-        m_idx = [lbl2i[m] for m in members]
-        mask = np.isin(y, m_idx)
-        y_loc = np.array([m_idx.index(int(v)) for v in y[mask]])
-        atlas_within[cname] = float(balanced_accuracy_score(y_loc, lp_atlas_cen[mask][:, m_idx].argmax(1)))
-    print(f"Sibling-ATLAS (Qwen3-4B) -> mean_lp={ba_atlas_lp:.5f} | T2={ba_atlas_t2:.5f} | +QwenClusCal={ba_atlas_cal:.5f} | within={ {k: round(v, 4) for k, v in atlas_within.items()} }")
+    az_path = CKPT_DIR / "qwen3_4b_sibling_atlas/oof.npz"
+    atlas_valid = False
+    if az_path.exists():
+        az = np.load(az_path, allow_pickle=True)
+        assert (az["ids"].astype(str) == tr["id"].astype(str).values).all()
+        a_lbls = [str(x) for x in az["labels"]]
+        perm_a = [a_lbls.index(l) for l in labels]
+        atlas_raw = az["scores"][:, perm_a, :].astype(np.float64)  # (N, 18, 5)
+        if np.isfinite(atlas_raw).all() and float(np.std(atlas_raw)) > 1e-8:
+            atlas_valid = True
+            atlas_c = atlas_raw - atlas_raw.mean(axis=1, keepdims=True)
+            ba_atlas_t2 = float(balanced_accuracy_score(y, atlas_c[:, :, 2].argmax(1)))
+            ba_atlas_lp = float(balanced_accuracy_score(y, atlas_c[:, :, 0].argmax(1)))
+            lp_atlas_raw, lp_atlas_cen, lp_atlas_mlp = fit_oof_tabular_clustered(
+                atlas_c.reshape(len(tr), -1).astype(np.float32), y, folds, tr_qcl, val_qcl, c_lr=0.04, with_mlp=True, seed=66,
+            )
+            ba_atlas_cal = float(balanced_accuracy_score(y, lp_atlas_cen.argmax(1)))
+            atlas_within = {}
+            for cname, members in SIBLING_CLUSTERS.items():
+                m_idx = [lbl2i[m] for m in members]
+                mask = np.isin(y, m_idx)
+                y_loc = np.array([m_idx.index(int(v)) for v in y[mask]])
+                atlas_within[cname] = float(balanced_accuracy_score(y_loc, lp_atlas_cen[mask][:, m_idx].argmax(1)))
+            print(f"Sibling-ATLAS (Qwen3-4B) -> mean_lp={ba_atlas_lp:.5f} | T2={ba_atlas_t2:.5f} | +QwenClusCal={ba_atlas_cal:.5f} | within={ {k: round(v, 4) for k, v in atlas_within.items()} }")
+    if not atlas_valid:
+        atlas_c = np.zeros((len(tr), 18, 5), dtype=np.float64)
+        lp_atlas_raw = np.zeros((len(tr), 18), dtype=np.float64)
+        lp_atlas_cen = np.zeros((len(tr), 18), dtype=np.float64)
+        lp_atlas_mlp = np.zeros((len(tr), 18), dtype=np.float64)
+        ba_atlas_lp = ba_atlas_t2 = ba_atlas_cal = 0.0
+        atlas_within = {}
+        print("Sibling-ATLAS (Qwen3-4B) -> SKIPPED (OOF missing, NaN, or constant)")
 
     # Load Phase 3 pillars & reference streams cleanly
     held = np.load("I:/llm/workspace/work/calibrator_trial/heldout_scores.npz", allow_pickle=True)

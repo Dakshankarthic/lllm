@@ -2,10 +2,10 @@
 
 > **Project Owner:** Dakshan Karthic  
 > **Start Date:** November 2026  
-> **Last Updated:** 2026-11-29 17:32 IST  
-> **Previous Updates:** 2026-11-29 17:25 IST | 2026-11-29 15:30 IST | 2026-11-29 14:50 IST | 2026-11-29 11:30 IST | 2026-11-28 17:53 IST  
-> **Phase Status:** Phases 1–3 Finished — Clean `35,278` `strict_clean` Manifest Built, 10-LLM `TRACE+Menger` & 5 Fresh Neural Suites Trained, Canonical 5-Fold CV Reached **`0.86029`** (`50-Draw Simulator = 0.81393 ± 0.00986`), and Bug-Fixed **`Sprint-85 v2`** Committed & Queued on Kaggle (`49.9s` smoke pass, `manifest=yes`).  
-> **Current Status:** **Phase 4 Active (`Sprint-85 v3` for `>0.85` LB)** — Contrastive 5-Fold `Sibling-ATLAS` (`Qwen3-4B-Base`, KAIST `arXiv:2610.19583`) currently training Stage-1 Warmup + Folds `0..4` on Modal `A100`, alongside local Stanford String-Kernel `MMD²` & `2×2 Anti-Swap` Resolver; local Git repository synchronized on branch `main`.
+> **Last Updated:** 2026-11-29 17:58 IST  
+> **Previous Updates:** 2026-11-29 17:32 IST | 2026-11-29 17:25 IST | 2026-11-29 15:30 IST | 2026-11-29 14:50 IST | 2026-11-29 11:30 IST | 2026-11-28 17:53 IST  
+> **Phase Status:** Phases 1–4 Finished — Clean `35,278` `strict_clean` Manifest, 10-LLM `TRACE+Menger`, 5 Neural Suites, **Stanford 4-View String-Kernel MMD²** (`0.34190`), **Two-Way EB** (`0.78991`), **`2×2 Anti-Swap` Resolver**, Canonical 5-Fold Inferred-Cluster CV **`0.86066`** (`50-Draw Simulator = 0.81414 ± 0.01054`).  
+> **Current Status:** **`Sprint-85 v3` Built, Verified & Ready for Kaggle Upload** — `kaggle_dataset_sprint85_v3` (`2617.0 MB`) + `ntl_sprint85_v3_atlas_mmd_085plus.ipynb` (`36` cells, `47` `dataSources`, `--atlas_mode lite`, `MMD²`, `Protected Slack-Sinkhorn`, `2×2 Anti-Swap`) passed all compile/invariance/smoke checks; Modal `0` active containers (`$23.7102 / $25.00`); pushed to `https://github.com/Dakshankarthic/lllm.git` (`main`).
 
 ---
 
@@ -260,6 +260,8 @@ Strict financial policy: **`$0.00` out-of-pocket cash**, **`0` Google Colab comp
 | 2026-11-29 15:45 IST | Real-World Literature & Error Audit | Surveyed `arXiv:2410.20247`, `2502.12150`, `2610.19583`, `2407.15847`. Audited Phase 3 `377` errors (`Top-2=96.15%`, `Top-4=99.48%`); prototyped Stanford `4-View MMD²` (`0.5089` within Gemini-Flash) and wrote `evaluate_phase4_oof.py`. |
 | 2026-11-29 17:19 IST | Phase 4 `Sibling-ATLAS` Relaunch | Fixed `threading.local()` backward crash (`class Route:`) in `modal_phase4_sibling_atlas.py`; active `task-1225` running Stage 1 Warmup + 5-fold training on Modal `A100`. |
 | 2026-11-29 17:32 IST | Deep `rule_book_dk.md` + Git Init | Created `.gitignore` (`342 KiB` clean repo) & expanded `rule_book_dk.md` covering complete BOMs, error audits, cost ledger, issues, and rules; committed to local branch `main`. |
+| 2026-11-29 17:49 IST | Phase 4 OOF Eval (`0.86066` CV) | Modal `Sibling-ATLAS` (`$23.7102` cum. spend, `0` active containers) collapsed to `NaN` so `evaluate_phase4_oof.py` cleanly skipped it; **Stanford 4-View MMD²** (`0.34190`) + **Two-Way EB** (`0.78991`) + **2×2 Anti-Swap** achieved **`0.86066`** 5-fold CV & **`0.81414 ± 0.01054`** 50-draw MC. |
+| 2026-11-29 17:57 IST | `Sprint-85 v3` Built & Verified | Built `kaggle_dataset_sprint85_v3` (`2617.0 MB`, `13` Anti-Swap pairs) & `ntl_sprint85_v3_atlas_mmd_085plus.ipynb` (`36` cells, `47` `dataSources`, Kaggle `ntl-atlas-qwen3-8b-v1` `--atlas_mode lite`); all compile, Post-V1 invariance, Protected Sinkhorn, Anti-Swap & MMD² smoke checks passed (`4.3s`). |
 
 ---
 

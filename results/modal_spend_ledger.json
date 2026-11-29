@@ -1,6 +1,6 @@
 {
   "max_budget_usd": 25.0,
-  "total_estimated_usd": 20.8703,
+  "total_estimated_usd": 23.7102,
   "entries": [
     {
       "ts": "2026-11-29 00:52:06",
@@ -337,6 +337,54 @@
       "seconds": 746.18,
       "rate_per_s_all_in": 0.0006704,
       "estimated_usd": 0.5003
+    },
+    {
+      "ts": "2026-11-29 17:32:54",
+      "job": "sibling_atlas_warmup",
+      "gpu": "NVIDIA A100-SXM4-80GB",
+      "seconds": 790.32,
+      "rate_per_s_all_in": 0.0007981,
+      "estimated_usd": 0.6308
+    },
+    {
+      "ts": "2026-11-29 17:43:54",
+      "job": "sibling_atlas_fold2",
+      "gpu": "NVIDIA A100-SXM4-80GB",
+      "seconds": 602.25,
+      "rate_per_s_all_in": 0.0007981,
+      "estimated_usd": 0.4807
+    },
+    {
+      "ts": "2026-11-29 17:44:04",
+      "job": "sibling_atlas_fold0",
+      "gpu": "NVIDIA A100-SXM4-40GB",
+      "seconds": 641.19,
+      "rate_per_s_all_in": 0.0006704,
+      "estimated_usd": 0.4299
+    },
+    {
+      "ts": "2026-11-29 17:44:08",
+      "job": "sibling_atlas_fold1",
+      "gpu": "NVIDIA A100-SXM4-40GB",
+      "seconds": 640.14,
+      "rate_per_s_all_in": 0.0006704,
+      "estimated_usd": 0.4292
+    },
+    {
+      "ts": "2026-11-29 17:44:31",
+      "job": "sibling_atlas_fold3",
+      "gpu": "NVIDIA A100-SXM4-40GB",
+      "seconds": 641.62,
+      "rate_per_s_all_in": 0.0006704,
+      "estimated_usd": 0.4302
+    },
+    {
+      "ts": "2026-11-29 17:44:50",
+      "job": "sibling_atlas_fold4",
+      "gpu": "NVIDIA A100-SXM4-40GB",
+      "seconds": 655.0,
+      "rate_per_s_all_in": 0.0006704,
+      "estimated_usd": 0.4391
     }
   ]
 }
