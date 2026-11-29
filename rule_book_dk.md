@@ -294,6 +294,7 @@ Strict financial policy: **`$0.00` out-of-pocket cash**, **`0` Google Colab comp
 
 ## Reference Links
 
+- **Main GitHub Repository:** `https://github.com/Dakshankarthic/lllm.git`
 - **Stanford Model Equality Testing (String-Kernel MMD):** [`arXiv:2410.20247`](https://arxiv.org/abs/2410.20247) — [`github.com/irenasaracay/model-equality-testing`](https://github.com/irenasaracay/model-equality-testing)
 - **Idiosyncrasies in Large Language Models:** [`arXiv:2502.12150`](https://arxiv.org/abs/2502.12150)
 - **KAIST ATLAS & MAABench:** [`arXiv:2610.19583`](https://arxiv.org/abs/2610.19583)
