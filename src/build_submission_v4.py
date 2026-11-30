@@ -1119,7 +1119,7 @@ def build_v4_notebook():
     c2 = "".join(nb["cells"][2]["source"])
     for _gs in _glm_slugs:
         c2 = c2.replace(f"'jamesliebel/{_gs}', ", "")
-    c2 = c2.replace("    PB115_FILES =", "    import glob as _glob, os as _os\n    PB115_FILES =", 1)
+    c2 = c2.replace("import json\n", "import glob as _glob, json, os as _os\n", 1)
     _old_c2_print = "        print(f'47 Kaggle sources mounted | PB115 files present at {pb115}', flush=True)"
     assert _old_c2_print in c2
     _new_c2_print = (
@@ -1249,6 +1249,28 @@ def verify_v4():
             raise AssertionError("Tampered DeBERTa dir was not rejected!")
         except AssertionError:
             print("  Pristine DeBERTa tamper-rejection check passed (wrong byte size refused).")
+
+        # Execute Cell 2 KaggleInputs.check on a mock root to catch scoping bugs
+        c2_mod = "".join(loaded["cells"][2]["source"]).replace("adapted_pb115_dir = KaggleInputs.check()", "")
+        ns_c2 = {}
+        exec(c2_mod, ns_c2)
+        mk = tmp / "mock_kag_in"
+        KI = ns_c2["KaggleInputs"]
+        for k, lay in (("dataset_sources", "datasets"), ("kernel_sources", "notebooks")):
+            for ref in KI.SOURCES[k]:
+                (mk / lay / ref).mkdir(parents=True, exist_ok=True)
+        for ref in KI.SOURCES["model_sources"]:
+            o, nm, fw, var, ver = ref.split("/")
+            (mk / "models" / o / nm / fw.lower() / var / ver).mkdir(parents=True, exist_ok=True)
+        for nm in KI.SOURCES["competition_sources"]:
+            (mk / "competitions" / nm).mkdir(parents=True, exist_ok=True)
+            (mk / "competitions" / nm / "train.csv").write_text("id,text,model\n", encoding="utf-8")
+            (mk / "competitions" / nm / "test.csv").write_text("id,text\n", encoding="utf-8")
+        pb_mk = mk / "datasets/lumibee/ntl-prefixb-full-115"
+        for fn in KI.PB115_FILES:
+            (pb_mk / fn).write_text('{"format":"ntl-prefixb-115-v1","features_54":' + json.dumps([f"a{i}" for i in range(54)]) + ',"features_61":' + json.dumps([f"b{i}" for i in range(61)]) + '}' if fn == "spec.json" else "x", encoding="utf-8")
+        assert KI.check(mk) == pb_mk
+        print("  Cell 2 KaggleInputs.check execution test passed 100%.")
 
         assert (DS_DIR / "pristine_deberta_v3_large/pytorch_model.bin").stat().st_size == PRISTINE_DEBERTA_BYTES
         post_mod.verify_pristine_deberta_dir(DS_DIR / "pristine_deberta_v3_large")
