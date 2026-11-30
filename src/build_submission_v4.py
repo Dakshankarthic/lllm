@@ -1096,6 +1096,12 @@ def build_v4_notebook():
     assert BASE_NB.is_file()
     nb = json.loads(BASE_NB.read_text(encoding="utf-8"))
     assert len(nb["cells"]) == 33 and len(nb["metadata"]["kaggle"]["dataSources"]) == 47
+    # Drop the 3 wiped non-versioned jamesliebel mirror datasetVersion pins so Kaggle Submit never blocks on them
+    _wiped_ids = {21639905, 21641030, 21641805}
+    nb["metadata"]["kaggle"]["dataSources"] = [
+        d for d in nb["metadata"]["kaggle"]["dataSources"] if d.get("sourceId") not in _wiped_ids
+    ]
+    assert len(nb["metadata"]["kaggle"]["dataSources"]) == 44
 
     # Cell 0: Honest overview
     nb["cells"][0]["source"] = [
@@ -1218,7 +1224,8 @@ def verify_v4():
     print("\n=== Verification 1: Notebook Structure & Compile Check ===")
     loaded = json.loads(DEST_NB.read_text(encoding="utf-8"))
     assert len(loaded["cells"]) == 34, f"Expected 34 cells, got {len(loaded['cells'])}"
-    assert len(loaded["metadata"]["kaggle"]["dataSources"]) == 47
+    assert len(loaded["metadata"]["kaggle"]["dataSources"]) == 44
+    assert not any(d.get("sourceId") in {21639905, 21641030, 21641805} for d in loaded["metadata"]["kaggle"]["dataSources"])
     assert "'--group_sim', '0.70'" in "".join(loaded["cells"][22]["source"])
     assert "V1_DEADLINE_H = 8.35" in "".join(loaded["cells"][24]["source"])
     for c_i in (2, 3, 4):
