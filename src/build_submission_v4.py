@@ -1110,6 +1110,49 @@ def build_v4_notebook():
     # Verify infer.py keeps --group_sim 0.70 untouched
     assert "'--group_sim', '0.70'" in "".join(nb["cells"][22]["source"])
 
+    # Cells 2, 3, 4: decouple hardcoded jamesliebel GLM-5.3 mirror slugs so ANY public GGUF mirror works
+    _glm_slugs = (
+        "glm53-iq3xxs-segs-a-mirror",
+        "glm53-iq3xxs-segs-b-mirror",
+        "glm53-flash-iq3xxs-segs-mirror",
+    )
+    c2 = "".join(nb["cells"][2]["source"])
+    for _gs in _glm_slugs:
+        c2 = c2.replace(f"'jamesliebel/{_gs}', ", "")
+    c2 = c2.replace("    PB115_FILES =", "    import glob as _glob, os as _os\n    PB115_FILES =", 1)
+    _old_c2_print = "        print(f'47 Kaggle sources mounted | PB115 files present at {pb115}', flush=True)"
+    assert _old_c2_print in c2
+    _new_c2_print = (
+        "        _f_segs = {_os.path.basename(p) for p in _glob.glob(str(root / '**' / 'flash_iq3xxs-seg*-of-06-*.gguf'), recursive=True)}\n"
+        "        _g_segs = {_os.path.basename(p) for p in _glob.glob(str(root / '**' / 'glm53_iq3xxs-seg*-of-19-*.gguf'), recursive=True)}\n"
+        "        print(f'Sources mounted | GGUF segs (flash={len(_f_segs)}/6, glm53={len(_g_segs)}/19) | PB115 files present at {pb115}', flush=True)"
+    )
+    nb["cells"][2]["source"] = c2.replace(_old_c2_print, _new_c2_print, 1).splitlines(keepends=True)
+
+    c3 = "".join(nb["cells"][3]["source"])
+    for _gs in _glm_slugs:
+        c3 = c3.replace(f'     "{_gs}",\n', "")
+    nb["cells"][3]["source"] = c3.splitlines(keepends=True)
+
+    c4 = "".join(nb["cells"][4]["source"])
+    for _gs in _glm_slugs:
+        c4 = c4.replace(f'"{_gs}", ', "")
+    nb["cells"][4]["source"] = c4.splitlines(keepends=True)
+
+    # Cell 26: dynamically match any mounted flash/glm53 GGUF mirror & fall back gracefully if incomplete
+    c26 = "".join(nb["cells"][26]["source"])
+    _old_v1_segs = "    V1_FLASH = _segs('flash_iq3xxs-seg*-of-06-*.gguf', 6, 'flash')\n    V1_GLM53 = _segs('glm53_iq3xxs-seg*-of-19-*.gguf', 19, 'glm53')"
+    assert _old_v1_segs in c26
+    _new_v1_segs = (
+        "    try:\n"
+        "        V1_FLASH = _segs('flash_iq3xxs-seg*-of-06-*.gguf', 6, 'flash')\n"
+        "        V1_GLM53 = _segs('glm53_iq3xxs-seg*-of-19-*.gguf', 19, 'glm53')\n"
+        "    except AssertionError as _e_segs:\n"
+        "        print(f'V1 disabled gracefully (GGUF mirrors incomplete: {_e_segs})', flush=True)\n"
+        "        V1_ENABLED = False"
+    )
+    nb["cells"][26]["source"] = c26.replace(_old_v1_segs, _new_v1_segs, 1).splitlines(keepends=True)
+
     # Cell 24: reserve >=39 min for Post-V1 without starving V1
     c24 = "".join(nb["cells"][24]["source"])
     assert "V1_DEADLINE_H = 8.8" in c24
@@ -1178,6 +1221,10 @@ def verify_v4():
     assert len(loaded["metadata"]["kaggle"]["dataSources"]) == 47
     assert "'--group_sim', '0.70'" in "".join(loaded["cells"][22]["source"])
     assert "V1_DEADLINE_H = 8.35" in "".join(loaded["cells"][24]["source"])
+    for c_i in (2, 3, 4):
+        c_txt = "".join(loaded["cells"][c_i]["source"])
+        assert "glm53-flash-iq3xxs-segs-mirror" not in c_txt, f"Cell {c_i} still hardcodes wiped mirror"
+    assert "except AssertionError as _e_segs:" in "".join(loaded["cells"][26]["source"])
     for idx, cell in enumerate(loaded["cells"], 1):
         if cell["cell_type"] != "code":
             continue
