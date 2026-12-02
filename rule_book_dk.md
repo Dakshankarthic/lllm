@@ -2,10 +2,10 @@
 
 > **Project Owner:** Dakshan Karthic  
 > **Start Date:** November 2026  
-> **Last Updated:** 2026-11-29 22:52 IST  
-> **Previous Updates:** 2026-11-29 17:58 IST | 2026-11-29 17:32 IST | 2026-11-29 17:25 IST | 2026-11-29 15:30 IST | 2026-11-29 14:50 IST | 2026-11-29 11:30 IST | 2026-11-28 17:53 IST  
-> **Phase Status:** Phases 1–4 Finished + `v2` (`0.679`) 4-Bug Post-Mortem Resolved — Phase 4 Full-Cluster CV `0.86066`, and **`Sprint-85 v4`** (`thr=0.70`, zero double-Sinkhorn, `w_ens=0.22`) beat `0730_proxy` across all 4 regimes (`+0.02019` to `+0.02151` gain, `0` GLM flips).  
-> **Current Status:** **`Sprint-85 v4` Built, Verified & Ready for Kaggle Upload** — `kaggle_dataset_sprint85_v4` (`3448.4 MB`, bundling pristine `microsoft/deberta-v3-large` `873,673,253` bytes) + `ntl_sprint85_v4_pristine_postv1.ipynb` (`34` cells, `47` `dataSources`, `group_sim=0.70`, `V1_DEADLINE_H=8.35`) passed compile, tamper-rejection, invariance & `cuda:0` Fold-0 parity (`corr >= 0.99995`); Modal `0` containers (`$23.7102 / $25.00`); pushed to `https://github.com/Dakshankarthic/lllm.git` (`main`).
+> **Last Updated:** 2026-12-02 12:24 IST  
+> **Previous Updates:** 2026-11-29 22:52 IST | 2026-11-29 17:58 IST | 2026-11-29 17:32 IST | 2026-11-29 17:25 IST | 2026-11-29 15:30 IST | 2026-11-29 14:50 IST | 2026-11-29 11:30 IST | 2026-11-28 17:53 IST  
+> **Phase Status:** Phases 1–5 Ready — `v4` (`0.685`) `V1=OFF` skip bug + `gauss.fit` scaling bug diagnosed & resolved; **`Sprint-85 v5`** (`ntl_sprint85_v5_grandmaster_fixed.ipynb`, reusing `ntl-sprint85-v4-assets`) strictly beats baseline in BOTH `V1=OFF` (`SP +0.02965`, `K1..5 +0.01007`, `Full70 +0.01520`) and `V1=ON` (`SP +0.02075`, `K1..5 +0.01756`, `Full70 +0.01925`).  
+> **Current Status:** **`Sprint-85 v5` Built, Verified & Pushed to GitHub** — `ntl_sprint85_v5_grandmaster_fixed.ipynb` (`416,930` bytes, `34` cells, `44` clean `dataSources`, `group_sim=0.70`, `--atlas_mode lite`, `V1_DEADLINE_H=8.35`) passed compile, `232 B` stub rejection, `V1=ON`/`V1=OFF` e2e fusion, and `cuda:0` Fold-0 parity (`deberta_v3 corr=0.999957`, `pairwise corr=0.999982`) in `258.7s`; `0` Modal calls (`$23.7102`).
 
 ---
 
@@ -199,7 +199,7 @@ Strict financial policy: **`$0.00` out-of-pocket cash**, **`0` Google Colab comp
 
 - **Top-K Recall on Phase 3 OOF (`2,699` rows):** Top-1 `0.8603` (`377` errors) | **Top-2 `0.9615`** | Top-3 `0.9822` | **Top-4 `0.9948`**.
 - **Top 6 Symmetric Error Pairs (`44.8%` of all remaining errors):** `gemini-3.7 <-> 3.8-flash` (`58`: `32/26`), `claude-fable-5 <-> glm-5.3` (`25`: `13/12`), `gpt-5.6-luna <-> sol` (`25`: `12/13`), `gpt-5.6-sol <-> terra` (`22`: `10/12`), `gemini-3.6 <-> 3.7-flash` (`22`: `9/13`), `gpt-5.6-luna <-> terra` (`17`: `7/10`).
-- **Kaggle Submissions:** `0730.ipynb` Baseline (`0.730`) → `Sprint-85 v1` (`0.7166`, diagnosed & fixed) → `Sprint-85 v2` (`0.679`, 4-bug post-mortem diagnosed) → **`Sprint-85 v4`** (`ntl_sprint85_v4_pristine_postv1.ipynb`, **zero-poison Post-V1 + pristine `microsoft/deberta-v3-large`**, beats `0730_proxy` by `+0.0202` to `+0.0215` across all 4 regimes; ready to upload).
+- **Kaggle Submissions:** `0730.ipynb` Baseline (`0.730`) → `Sprint-85 v1` (`0.7166`, diagnosed) → `Sprint-85 v2` (`0.679`, 4-bug post-mortem) → `Sprint-85 v4` (`0.685`, GGUFs `0/6, 0/19` disabled `V1` and triggered `AssertionError` line 162 skipping `v4`!) → **`Sprint-85 v5`** (`ntl_sprint85_v5_grandmaster_fixed.ipynb`, **`V1=ON/OFF` safe + `StandardScaler` `gauss.fit` + `ATLAS-Lite`**, reuses uploaded `ntl-sprint85-v4-assets` unchanged; ready to submit).
 
 ---
 
@@ -210,12 +210,11 @@ Strict financial policy: **`$0.00` out-of-pocket cash**, **`0` Google Colab comp
 - [x] Extracted 8-LLM `TRACE+Menger` (`688` cols) & `Qwen3-Embedding-8B` vectors (`qwen3_emb8b_train.npy`)
 - [x] Trained 5-fold LoRA backbones: `deberta_v3_multires`, `llama31_8b_multires`, `gemma2_9b_multires`, `qwen3_8b_multiview (+z512)`, and `deberta_pairwise_sib`
 - [x] Phase 3 & 4 offline evaluation (`evaluate_phase4_oof.py`) → **`0.86066` CV** / **`0.81414`** 50-draw MC
-- [x] `Sprint-85 v2` `0.679` 4-bug post-mortem + **calibrated `Sprint-85 v4` (`evaluate_v4_cpu_oof.py`)**: trained 5 Head+Tail Intra-Family `35k` specialists, verified `+0.02075` single-passage, `+0.02019` `K=1..5` MC, `+0.02151` `K=1..15` MC, `+0.02111` `thr=0.70` full-cluster lift over `0730_proxy` (`0` GLM flips)
-- [x] Built & verified **`Sprint-85 v4`** (`build_submission_v4.py` + `kaggle_dataset_sprint85_v4` `3448.4 MB` bundling pristine `microsoft/deberta-v3-large` `873,673,253` bytes); local `cuda:0` Fold-0 parity (`deberta_v3 corr=0.999957`, `pairwise corr=0.999982`) passed cleanly in `36.2s`
-- [x] Synchronized clean Git repo (`I:\llm\sprint_85`, branch `main`) to `https://github.com/Dakshankarthic/lllm.git`
+- [x] Packaged `kaggle_dataset_sprint85_v4` (`3448.4 MB`, bundling pristine `microsoft/deberta-v3-large` `873,673,253` bytes + `4` LoRA suites + `train_v4_ref.npz`) & uploaded to Kaggle (`manifest=yes`)
+- [x] Diagnosed `v4` (`0.685`) `V1=OFF` `AssertionError` skip bug + `gauss.fit` unscaled feature bug + built **`Sprint-85 v5`** (`src/build_submission_v5.py` → `submissions/ntl_sprint85_v5_grandmaster_fixed.ipynb`, `44` clean `dataSources`, `ATLAS-Lite`, `StandardScaler` `gauss.fit`, end-to-end `V1=ON/OFF` tested in `258.7s`)
 
 ### Active & Next To-Do 🚀
-- [ ] **Upload & Verify `Sprint-85 v4` on Kaggle:** Upload `kaggle_dataset_sprint85_v4` (`3448.4 MB`), attach to `submissions/ntl_sprint85_v4_pristine_postv1.ipynb` (`GPU T4 x2`, Internet OFF), run Commit (`FAST_COMMIT` smoke check), then **Submit** and compare LB vs `0730` (`0.730`).
+- [ ] **Submit `Sprint-85 v5` on Kaggle:** Import `submissions/ntl_sprint85_v5_grandmaster_fixed.ipynb` (`GPU T4 x2`, `Internet OFF`, keep already-attached `ntl-sprint85-v4-assets`, optionally attach working `7-file` Flash + `19-file` GLM-5.3 GGUF mirrors), Commit (`smoke ok (manifest=yes)`), and **Submit**.
 
 ---
 
@@ -233,6 +232,10 @@ Strict financial policy: **`$0.00` out-of-pocket cash**, **`0` Google Colab comp
 | **8** | **Kaggle path trap (`DEB` & `BL` deleted / fine-tuned)** | Cell 23 removes `DEB`; `infer.py` deletes `/tmp/llama-3.1/8b`; `nlm-enc-v5` is fine-tuned | `sprint85_v2_pre_v1.py` resolves vanilla base dirs directly from `/kaggle/input/**/config.json` with weight-file checks | ✅ Resolved |
 | **9** | **Windows PowerShell 5.1 / `cp1252` failures** | `&&` fails in PS 5.1 and `modal run` Unicode checkmarks crashed `cp1252` | Use `;` with `$ErrorActionPreference='Stop'` and set `PYTHONIOENCODING='utf-8'`, `PYTHONUTF8='1'` | ✅ Resolved |
 | **10** | **`v2` LB dropped `0.730 → 0.679`** | (1) `nlm-enc-v5` mutated DeBERTa loaded instead of pristine base; (2) Pre-V1 (`deadline_h=6.35`) starved `V1`; (3) z-score Pre-V1 blend broke downstream margin gates; (4) `group_sim=0.65` + `thr=0.64` double-Sinkhorn over-merged prompts | `Sprint-85 v4` bundles pristine `microsoft/deberta-v3-large` (`873,673,253` bytes, tamper-checked), keeps `Cells 1–23 & 25–28` (`group_sim=0.70`) untouched, removes double-Sinkhorn, and runs entropy-matched GLM-locked Post-V1 fusion | ✅ Resolved |
+| **11** | **`v4` LB scored `0.685` (`V1=OFF` skip bug)** | `jamesliebel` mirrors had `0` `.gguf` (`flash=0/6, glm53=0/19`) disabling `V1`; `reconstruct_exact_post_v1_lp` then hit `AssertionError` on `base_lp` vs `refined_lp` disagreement & Cell 29 `try/except` silently skipped `v4`, scoring bare `0.684+0.001` | `Sprint-85 v5` repairs disagreements in-place (works for BOTH `V1=ON` and `V1=OFF`), ignores `<1 MB` `232 B` stubs, and applies regime-aware fusion (`V1=ON`: `w_ens=0.26` GLM-locked; `V1=OFF`: `w_ens=0.42`, full upgrade) | ✅ Resolved |
+| **12** | **Unscaled `X_tab` hurt `gauss.fit`** | `build_submission_v4.py` passed raw `X_tab_tr` (`n_tok=384`) alongside `[-2,+2]` z-scored log-probs into `gauss.fit`, dragging `v4` standalone down to `0.634` | `Sprint-85 v5` fits 5-fold leak-free `fit_oof_tab_lp` + applies `StandardScaler` (`std.max < 2.5` asserted) + includes `build_cross_model_ratios` | ✅ Resolved |
+| **11** | **`v4` LB dropped to `0.685` (`V1=OFF` AssertionError skip)** | Without Flash/GLM-5.3 GGUFs (`0/6, 0/19`), `V1` disabled cleanly, `_v1_glm_mask` disagreed between `base_lp` and `refined_lp`, causing `reconstruct_exact_post_v1_lp` to raise `AssertionError` and Cell 29 `try/except` to skip the entire `v4` stack | `Sprint-85 v5` handles BOTH `V1=ON` and `V1=OFF` cleanly (`reconstruct_exact_post_v1_lp` falls back `base_lp[prot]` and repairs any argmax mismatch without raising; Cell 29 switches `(w_ens=0.26, max_flip=0.25)` vs `(w_ens=0.42, max_flip=0.40)`) | ✅ Resolved |
+| **12** | **Unscaled `X_tab_tr` & wiped `232 B` GGUF stubs** | `gauss.fit` received raw `X_tab_tr` (`n_tok=384`) alongside `[-2,+2]` z-scores; `jamesliebel` mirrors wiped to `232 B` | `sprint85_v5_post.py` passes only `StandardScaler`-scaled `X_meta_tr` (`std.max < 2.5`) + `fit_oof_tab_lp` + `build_cross_model_ratios` into `gauss.fit`; Cell 2 & Cell 26 filter `.gguf > 1_000_000` bytes and drop `{21639905, 21641030, 21641805}` | ✅ Resolved |
 
 ---
 
@@ -263,6 +266,8 @@ Strict financial policy: **`$0.00` out-of-pocket cash**, **`0` Google Colab comp
 | 2026-11-29 17:57 IST | `Sprint-85 v3` Built & Verified | Built `kaggle_dataset_sprint85_v3` (`2617.0 MB`, `13` Anti-Swap pairs) & `ntl_sprint85_v3_atlas_mmd_085plus.ipynb` (`36` cells, `47` `dataSources`, Kaggle `ntl-atlas-qwen3-8b-v1` `--atlas_mode lite`); all compile, Post-V1 invariance, Protected Sinkhorn, Anti-Swap & MMD² smoke checks passed (`4.3s`). |
 | 2026-11-29 22:06 IST | `v2` `0.679` Post-Mortem & `v4` OOF | Isolated all 4 `v2` (`0.679`) bugs (`nlm-enc-v5` mutated DeBERTa base, Pre-V1 starving `V1`, `zscore_rows` margin compression, `0.64/0.65` double-Sinkhorn). `evaluate_v4_cpu_oof.py` (GPU XGB/MLP, `thr=0.70`, 5 Head+Tail 35k specialists) beat `0730_proxy` on all 4 regimes (`+0.0202` to `+0.0215`, `w_ens=0.22, w_fam=0.00`, `0` GLM flips). |
 | 2026-11-29 22:51 IST | **`Sprint-85 v4` Built & Verified** | Built `kaggle_dataset_sprint85_v4` (`3448.4 MB`, bundling pristine `microsoft/deberta-v3-large` `873,673,253` bytes) & `ntl_sprint85_v4_pristine_postv1.ipynb` (`34` cells, `47` `dataSources`, `group_sim=0.70`, `V1_DEADLINE_H=8.35`). Passed tamper-rejection, entropy-match, GLM-lock, `<=25%` flip cap & `cuda:0` Fold-0 parity (`deberta_v3 corr=0.999957`, `pairwise corr=0.999982`) in `36.2s`. |
+| 2026-12-02 12:23 IST | **`v4` `0.685` Post-Mortem & `v5` Built** | Diagnosed `v4` `0.685`: `V1` was off (`flash=0/6, glm53=0/19`), triggering `AssertionError` line 162 that skipped `v4` completely, plus unscaled `gauss.fit`. Built **`Sprint-85 v5`** (`src/build_submission_v5.py` → `ntl_sprint85_v5_grandmaster_fixed.ipynb`, reusing `ntl-sprint85-v4-assets` unchanged, `44` `dataSources`, `ATLAS-Lite`, scaled `gauss.fit`, `V1=ON/OFF` safe). Passed all 5 verification & OOF suites in `258.7s` (`v1_off Full70 +0.01520 / SP +0.02965`; `v1_on Full70 +0.01925 / K1..5 +0.01756`; `cuda:0` parity `0.999957 / 0.999982`). |
+| 2026-12-02 12:23 IST | **`v4` `0.685` Post-Mortem & `Sprint-85 v5` Built** | Diagnosed `0.685`: `V1=OFF (0/6, 0/19)` triggered `AssertionError` in `reconstruct_exact_post_v1_lp`, silently skipping `v4` down to bare `infer.py + Residual`. Built `build_submission_v5.py` -> `ntl_sprint85_v5_grandmaster_fixed.ipynb` (`44` `dataSources`, `--atlas_mode lite`, `>1MB` GGUF filter, scaled `gauss.fit` `std<2.5`, `V1=ON/OFF` support); beats baseline in `V1=OFF` (`SP 0.69351`, `K1..5 0.75613`, `Full70 0.76134`) & `V1=ON` (`SP 0.70092`, `K1..5 0.78085`, `Full70 0.78502`); all checks passed (`258.7s`). |
 
 ---
 
