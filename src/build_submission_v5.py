@@ -448,6 +448,9 @@ def _instantiate_deberta_replicas(base_dir, max_gpus=2):
     from transformers import AutoModel
 
     cfg, sd = _load_pristine_deberta_cpu_state(base_dir)
+    clean_sd = {k[len("deberta."):]: v for k, v in sd.items() if k.startswith("deberta.")}
+    if not clean_sd:
+        clean_sd = dict(sd)
     if torch.cuda.is_available():
         n_gpus = min(int(max_gpus), int(torch.cuda.device_count()))
         devs = [torch.device(f"cuda:{i}") for i in range(max(1, n_gpus))]
@@ -457,14 +460,17 @@ def _instantiate_deberta_replicas(base_dir, max_gpus=2):
     for dev in devs:
         dtype = torch.float16 if dev.type == "cuda" else torch.float32
         try:
-            m = AutoModel.from_pretrained(None, config=cfg, state_dict=dict(sd), torch_dtype=dtype).to(dev).eval()
+            m = AutoModel.from_config(cfg)
+            missing, _ = m.load_state_dict(clean_sd, strict=False)
+            assert len(missing) == 0, f"Missing DeBERTa weights: {missing[:5]}"
+            m = m.to(device=dev, dtype=dtype).eval()
             replicas.append((m, dict(m.named_modules()), dev, dtype))
         except Exception as e:
             if not replicas:
                 raise
             print(f"[sprint85_v5_post] DeBERTa replica on {dev} skipped ({e!r:.80}); using {len(replicas)} GPU(s)", flush=True)
             break
-    del sd
+    del sd, clean_sd
     gc.collect()
     return replicas
 
@@ -868,7 +874,10 @@ def score_llm_and_optional_lora(base_dir, prefix_name, texts, labels, clusters=N
     tok = AutoTokenizer.from_pretrained(base_dir, local_files_only=True)
     if tok.pad_token_id is None:
         tok.pad_token = tok.eos_token
-    causal = AutoModelForCausalLM.from_pretrained(base_dir, torch_dtype=torch.float16, device_map="auto", max_memory=max_mem, local_files_only=True).eval()
+    try:
+        causal = AutoModelForCausalLM.from_pretrained(base_dir, dtype=torch.float16, device_map="auto", max_memory=max_mem, local_files_only=True).eval()
+    except TypeError:
+        causal = AutoModelForCausalLM.from_pretrained(base_dir, torch_dtype=torch.float16, device_map="auto", max_memory=max_mem, local_files_only=True).eval()
     trace_df = extract_model_trace_features(causal, tok, texts, prefix_name, batch_size=6, max_length=384, chunk_tokens=64) if do_trace else None
     gc.collect(); torch.cuda.empty_cache()
 
@@ -1586,17 +1595,18 @@ def verify_v5():
         post_mod.run_smoke_check(tr_df, mock_te.head(3), manifest_override=str(DS_DIR / "sprint85_v4_manifest.json"))
         print(f"  All V1=ON/OFF, safe_zscore_rows, tight-deadline cutoff, and E2E fusion ({dt_e2e:.1f}s on {n_m} rows) checks passed 100%.")
 
-        print("\n=== Verification 4: weights_only=True State-Dict Bit-Exactness + GPU Fold-0 Parity ===")
-        cfg_d, sd_d = post_mod._load_pristine_deberta_cpu_state(deb_dir)
+        print("\n=== Verification 4: weights_only=True from_config+load_state_dict Bit-Exactness + GPU Fold-0 Parity ===")
+        assert "AutoModel.from_pretrained(None" not in post_src
         m_ref = AutoModel.from_pretrained(deb_dir, torch_dtype=torch.float16, local_files_only=True).to("cuda:0").eval()
-        m_safe = AutoModel.from_pretrained(None, config=cfg_d, state_dict=dict(sd_d), torch_dtype=torch.float16).to("cuda:0").eval()
+        reps_v = post_mod._instantiate_deberta_replicas(deb_dir, max_gpus=1)
+        m_safe = reps_v[0][0]
         test_ids = torch.tensor([[1, 280, 455, 1920, 2]], device="cuda:0")
         test_am = torch.ones_like(test_ids)
         with torch.no_grad():
             max_abs = float((m_ref(input_ids=test_ids, attention_mask=test_am).last_hidden_state.float() - m_safe(input_ids=test_ids, attention_mask=test_am).last_hidden_state.float()).abs().max().item())
-        del m_ref, m_safe, sd_d
-        torch.cuda.empty_cache()
-        print(f"  weights_only=True state_dict bit-exactness: max_abs_diff={max_abs:.1f}")
+        del m_ref
+        post_mod._cleanup_deberta_replicas(reps_v)
+        print(f"  weights_only=True from_config+load_state_dict bit-exactness: max_abs_diff={max_abs:.1f}")
         assert max_abs == 0.0
 
         sp0 = json.loads((SPLIT_DIR / "fold0/split.json").read_text())
