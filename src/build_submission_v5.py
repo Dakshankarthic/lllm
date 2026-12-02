@@ -40,7 +40,9 @@ import glob
 import json
 import os
 import re
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -118,9 +120,25 @@ def log_softmax_np(z):
     return z - logsumexp(z, axis=1, keepdims=True)
 
 
+def safe_zscore_rows(a, floor_gap=20.0):
+    """Sanitize -inf/NaN/extreme negative values, optional floor relative to row max, and standardize."""
+    arr = np.asarray(a, dtype=np.float64).copy()
+    for i in range(arr.shape[0]):
+        row = arr[i]
+        fin = np.isfinite(row)
+        if not fin.all():
+            fill = float(row[fin].min()) - 5.0 if fin.any() else 0.0
+            row[~fin] = fill
+        if floor_gap is not None:
+            rmax = float(row.max())
+            arr[i] = np.maximum(row, rmax - float(floor_gap))
+        else:
+            arr[i] = row
+    return (arr - arr.mean(axis=1, keepdims=True)) / np.maximum(arr.std(axis=1, keepdims=True), 1e-6)
+
+
 def zscore_rows(a):
-    a = np.asarray(a, dtype=np.float64)
-    return (a - a.mean(axis=1, keepdims=True)) / np.maximum(a.std(axis=1, keepdims=True), 1e-6)
+    return safe_zscore_rows(a, floor_gap=None)
 
 
 def entropy_of_lp(z):
@@ -147,26 +165,30 @@ def match_temperature(z, h_ref):
 
 
 def reconstruct_exact_post_v1_lp(
-    refined_lp, base_lp, _post, report, glm_protect_mask, sibling_adjusted, sibling_keep, labels, current_preds
+    refined_lp, base_lp, _post, report, glm_protect_mask, base_glm_mask, sibling_adjusted, sibling_keep, labels, current_preds
 ):
-    """Exact post-V1 log-prob matrix for BOTH V1=ON and V1=OFF (never raises AssertionError)."""
+    """Exact post-V1 log-prob matrix for BOTH V1=ON and V1=OFF, preserving base_lp margins on V1=OFF GLM rows."""
     Z = np.asarray(refined_lp, dtype=np.float64).copy()
-    prot = np.asarray(glm_protect_mask, dtype=bool)
     if isinstance(report, dict) and report.get("status") == "applied" and _post is not None:
         if sibling_adjusted is not None and sibling_keep is not None and np.any(sibling_keep):
             Z[sibling_keep] = sibling_adjusted[sibling_keep]
+        prot = np.asarray(glm_protect_mask, dtype=bool)
         if prot.any():
             Z[prot] = _post[prot]
-    elif prot.any() and base_lp is not None:
-        Z[prot] = np.asarray(base_lp, dtype=np.float64)[prot]
+    else:
+        b_glm = np.asarray(base_glm_mask, dtype=bool)
+        if b_glm.any() and base_lp is not None:
+            Z[b_glm] = np.asarray(base_lp, dtype=np.float64)[b_glm]
 
     Z -= logsumexp(Z, axis=1, keepdims=True)
     lbl2i = {str(l): i for i, l in enumerate(labels)}
     cur_idx = np.array([lbl2i[str(p)] for p in current_preds], dtype=np.int64)
     mism = np.where(Z.argmax(1) != cur_idx)[0]
-    for r in mism:
-        Z[r, cur_idx[r]] = float(Z[r].max()) + 1e-3
-    Z -= logsumexp(Z, axis=1, keepdims=True)
+    if len(mism):
+        print(f"[sprint85_v5_post] tie-break adjusted {len(mism)} rows", flush=True)
+        for r in mism:
+            Z[r, cur_idx[r]] = float(Z[r].max()) + 1e-3
+        Z -= logsumexp(Z, axis=1, keepdims=True)
     assert np.array_equal(np.asarray(labels)[Z.argmax(1)], np.asarray(current_preds))
     return Z
 
@@ -270,35 +292,38 @@ def fit_track_s_v2(tr_texts, tr_y, ext_texts, ext_y, te_texts):
     def _func(t):
         return " ".join(w.lower() if (w.lower() in FW_SET or not w.isalnum()) else "CONTENT" for w in TOKEN_ALL_RX.findall(t))
 
-    fit_all_t = tr_texts + ext_texts + te_texts
-    n_fit = len(tr_texts) + len(ext_texts)
-    v_char = TfidfVectorizer(analyzer="char", ngram_range=(3, 5), lowercase=False, sublinear_tf=True, min_df=3, max_features=80000, dtype=np.float32).fit_transform(fit_all_t)
-    v_word = TfidfVectorizer(analyzer="word", token_pattern=r"(?u)\b\w+\b|[^\w\s]", ngram_range=(1, 3), lowercase=False, sublinear_tf=True, min_df=2, max_features=70000, dtype=np.float32).fit_transform(fit_all_t) * 0.7
-    v_shp = TfidfVectorizer(analyzer="char", ngram_range=(2, 6), lowercase=False, sublinear_tf=True, min_df=2, max_features=35000, dtype=np.float32).fit_transform([_shape(t) for t in fit_all_t]) * 0.5
-    v_fnc = TfidfVectorizer(analyzer="word", token_pattern=r"(?u)\b\w+\b|[^\w\s]", ngram_range=(1, 3), lowercase=False, sublinear_tf=True, min_df=2, max_features=30000, dtype=np.float32).fit_transform([_func(t) for t in fit_all_t]) * 0.5
-    X_all = sp_hstack([v_char, v_word, v_shp, v_fnc], format="csr")
+    fit_t = tr_texts + ext_texts
+    vc = TfidfVectorizer(analyzer="char", ngram_range=(3, 5), lowercase=False, sublinear_tf=True, min_df=3, max_features=80000, dtype=np.float32).fit(fit_t)
+    vw = TfidfVectorizer(analyzer="word", token_pattern=r"(?u)\b\w+\b|[^\w\s]", ngram_range=(1, 3), lowercase=False, sublinear_tf=True, min_df=2, max_features=70000, dtype=np.float32).fit(fit_t)
+    vs = TfidfVectorizer(analyzer="char", ngram_range=(2, 6), lowercase=False, sublinear_tf=True, min_df=2, max_features=35000, dtype=np.float32).fit([_shape(t) for t in fit_t])
+    vf = TfidfVectorizer(analyzer="word", token_pattern=r"(?u)\b\w+\b|[^\w\s]", ngram_range=(1, 3), lowercase=False, sublinear_tf=True, min_df=2, max_features=30000, dtype=np.float32).fit([_func(t) for t in fit_t])
+    X_fit = sp_hstack([vc.transform(fit_t), vw.transform(fit_t) * 0.7, vs.transform([_shape(t) for t in fit_t]) * 0.5, vf.transform([_func(t) for t in fit_t]) * 0.5], format="csr")
+    X_te = sp_hstack([vc.transform(te_texts), vw.transform(te_texts) * 0.7, vs.transform([_shape(t) for t in te_texts]) * 0.5, vf.transform([_func(t) for t in te_texts]) * 0.5], format="csr")
     y_fit = np.concatenate([tr_y, ext_y]) if len(ext_y) else tr_y
     sw = np.ones(len(y_fit), dtype=np.float32)
     sw[:len(tr_y)] = 3.0
-    clf = LinearSVC(C=0.5, class_weight="balanced", max_iter=4000, random_state=42).fit(X_all[:n_fit], y_fit, sample_weight=sw)
-    return log_softmax_np(clf.decision_function(X_all[n_fit:]))
+    clf = LinearSVC(C=0.5, class_weight="balanced", max_iter=4000, random_state=42).fit(X_fit, y_fit, sample_weight=sw)
+    return log_softmax_np(clf.decision_function(X_te))
 
 
 def mmd_views_test(tr_texts, tr_y, ext_texts, ext_y, te_texts, n_classes=18):
-    all_t = tr_texts + ext_texts + te_texts
-    n_off, n_ext = len(tr_texts), len(ext_texts)
-    n_ref = n_off + n_ext
-    t_shape = [WORD_SHAPE_RX.sub(lambda m: "X" if m[0].isupper() else "x", t) for t in all_t]
-    t_punct = [PUNCT_ONLY_RX.sub("W", t) for t in all_t]
-    v_mats = [
-        TfidfVectorizer(analyzer="char", ngram_range=(2, 6), lowercase=False, sublinear_tf=True, min_df=3, max_features=90000, norm="l2", dtype=np.float32).fit_transform(all_t),
-        TfidfVectorizer(analyzer="word", token_pattern=r"(?u)\b\w+\b|[^\w\s]", ngram_range=(1, 3), lowercase=False, sublinear_tf=True, min_df=2, max_features=70000, norm="l2", dtype=np.float32).fit_transform(all_t),
-        TfidfVectorizer(analyzer="char", ngram_range=(2, 6), lowercase=False, sublinear_tf=True, min_df=3, max_features=45000, norm="l2", dtype=np.float32).fit_transform(t_shape),
-        TfidfVectorizer(analyzer="char", ngram_range=(1, 5), lowercase=False, sublinear_tf=True, min_df=3, max_features=35000, norm="l2", dtype=np.float32).fit_transform(t_punct),
+    ref_t = tr_texts + ext_texts
+    n_off = len(tr_texts)
+    tr_shape = [WORD_SHAPE_RX.sub(lambda m: "X" if m[0].isupper() else "x", t) for t in ref_t]
+    te_shape = [WORD_SHAPE_RX.sub(lambda m: "X" if m[0].isupper() else "x", t) for t in te_texts]
+    tr_punct = [PUNCT_ONLY_RX.sub("W", t) for t in ref_t]
+    te_punct = [PUNCT_ONLY_RX.sub("W", t) for t in te_texts]
+    specs = [
+        (TfidfVectorizer(analyzer="char", ngram_range=(2, 6), lowercase=False, sublinear_tf=True, min_df=3, max_features=90000, norm="l2", dtype=np.float32), ref_t, te_texts),
+        (TfidfVectorizer(analyzer="word", token_pattern=r"(?u)\b\w+\b|[^\w\s]", ngram_range=(1, 3), lowercase=False, sublinear_tf=True, min_df=2, max_features=70000, norm="l2", dtype=np.float32), ref_t, te_texts),
+        (TfidfVectorizer(analyzer="char", ngram_range=(2, 6), lowercase=False, sublinear_tf=True, min_df=3, max_features=45000, norm="l2", dtype=np.float32), tr_shape, te_shape),
+        (TfidfVectorizer(analyzer="char", ngram_range=(1, 5), lowercase=False, sublinear_tf=True, min_df=3, max_features=35000, norm="l2", dtype=np.float32), tr_punct, te_punct),
     ]
     mmd_4 = np.zeros((len(te_texts), n_classes, 4), dtype=np.float64)
-    for v_i, vm in enumerate(v_mats):
-        X_tr_v, X_ex_v, X_te_v = vm[:n_off], vm[n_off:n_ref], vm[n_ref:]
+    for v_i, (vec, f_t, t_t) in enumerate(specs):
+        X_ref_v = vec.fit_transform(f_t)
+        X_tr_v, X_ex_v = X_ref_v[:n_off], X_ref_v[n_off:]
+        X_te_v = vec.transform(t_t)
         for c in range(n_classes):
             idx_tr = np.where(tr_y == c)[0]
             idx_ex = np.where(ext_y == c)[0]
@@ -308,12 +333,21 @@ def mmd_views_test(tr_texts, tr_y, ext_texts, ext_y, te_texts, n_classes=18):
             mmd_4[:, c, v_i] = 2.0 * np.asarray(sim).ravel() - float(np.dot(mu, mu))
     mmd_lp = np.zeros((len(te_texts), n_classes), dtype=np.float64)
     for v_i in range(4):
-        mmd_lp += 0.25 * zscore_rows(mmd_4[:, :, v_i])
+        mmd_lp += 0.25 * safe_zscore_rows(mmd_4[:, :, v_i], floor_gap=None)
     return mmd_lp
 
 
 def run_cpu_family_specialists(tr_texts, tr_y, ext_texts, ext_y, te_texts, labels):
     lbl2i = {l: i for i, l in enumerate(labels)}
+    fit_all = tr_texts + ext_texts
+    vc = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), lowercase=False, sublinear_tf=True, min_df=3, max_features=25000, dtype=np.float32).fit(fit_all)
+    vw = TfidfVectorizer(ngram_range=(1, 2), lowercase=False, sublinear_tf=True, min_df=2, max_features=20000, dtype=np.float32).fit(fit_all)
+    vh = TfidfVectorizer(analyzer="char", ngram_range=(2, 4), lowercase=False, sublinear_tf=True, min_df=3, max_features=12000, dtype=np.float32).fit([t[:240] for t in fit_all])
+    vt = TfidfVectorizer(analyzer="char", ngram_range=(2, 4), lowercase=False, sublinear_tf=True, min_df=3, max_features=12000, dtype=np.float32).fit([t[-240:] for t in fit_all])
+    X_fit_all = sp_hstack([vc.transform(fit_all), vw.transform(fit_all), vh.transform([t[:240] for t in fit_all]) * 0.7, vt.transform([t[-240:] for t in fit_all]) * 0.7], format="csr")
+    X_te = sp_hstack([vc.transform(te_texts), vw.transform(te_texts), vh.transform([t[:240] for t in te_texts]) * 0.7, vt.transform([t[-240:] for t in te_texts]) * 0.7], format="csr")
+    X_tr_all, X_ex_all = X_fit_all[:len(tr_texts)], X_fit_all[len(tr_texts):]
+
     cols = []
     for fname, mems in FAMILIES.items():
         m_idx = [lbl2i[m] for m in mems]
@@ -321,15 +355,7 @@ def run_cpu_family_specialists(tr_texts, tr_y, ext_texts, ext_y, te_texts, label
         ex_rows = np.where(np.isin(ext_y, m_idx))[0]
         y_loc_tr = np.array([m_idx.index(int(v)) for v in tr_y[tr_rows]], dtype=np.int64)
         y_loc_ex = np.array([m_idx.index(int(v)) for v in ext_y[ex_rows]], dtype=np.int64)
-
-        fit_t = [tr_texts[i] for i in tr_rows] + [ext_texts[i] for i in ex_rows]
-        all_t = fit_t + te_texts
-        vc = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), lowercase=False, sublinear_tf=True, min_df=3, max_features=25000, dtype=np.float32).fit_transform(all_t)
-        vw = TfidfVectorizer(ngram_range=(1, 2), lowercase=False, sublinear_tf=True, min_df=2, max_features=20000, dtype=np.float32).fit_transform(all_t)
-        vh = TfidfVectorizer(analyzer="char", ngram_range=(2, 4), lowercase=False, sublinear_tf=True, min_df=3, max_features=12000, dtype=np.float32).fit_transform([t[:240] for t in all_t]) * 0.7
-        vt = TfidfVectorizer(analyzer="char", ngram_range=(2, 4), lowercase=False, sublinear_tf=True, min_df=3, max_features=12000, dtype=np.float32).fit_transform([t[-240:] for t in all_t]) * 0.7
-        X_all = sp_hstack([vc, vw, vh, vt], format="csr")
-        X_fit, X_te = X_all[:len(fit_t)], X_all[len(fit_t):]
+        X_fit = sp_vstack([X_tr_all[tr_rows], X_ex_all[ex_rows]], format="csr")
         yf = np.concatenate([y_loc_tr, y_loc_ex])
         sw = np.ones(len(yf), dtype=np.float32)
         sw[:len(y_loc_tr)] = 3.5
@@ -405,74 +431,191 @@ def _load_proj(sd, device="cpu"):
     return nn.Sequential(l0, n1, nn.GELU()).to(device).eval()
 
 
-def score_deberta_multires(base_dir, ckpt_dir, texts, labels, clusters=None, fold_list=None, batch_size=32):
-    from safetensors.torch import load_file
-    from transformers import AutoModel, AutoTokenizer
+def _load_pristine_deberta_cpu_state(base_dir):
+    from transformers import AutoConfig
 
     verify_pristine_deberta_dir(base_dir)
+    cfg = AutoConfig.from_pretrained(base_dir, local_files_only=True)
+    wpath = Path(base_dir) / "pytorch_model.bin"
+    try:
+        sd = torch.load(wpath, map_location="cpu", weights_only=True)
+    except TypeError:
+        sd = torch.load(wpath, map_location="cpu")
+    return cfg, sd
+
+
+def _instantiate_deberta_replicas(base_dir, max_gpus=2):
+    from transformers import AutoModel
+
+    cfg, sd = _load_pristine_deberta_cpu_state(base_dir)
+    if torch.cuda.is_available():
+        n_gpus = min(int(max_gpus), int(torch.cuda.device_count()))
+        devs = [torch.device(f"cuda:{i}") for i in range(max(1, n_gpus))]
+    else:
+        devs = [torch.device("cpu")]
+    replicas = []
+    for dev in devs:
+        dtype = torch.float16 if dev.type == "cuda" else torch.float32
+        try:
+            m = AutoModel.from_pretrained(None, config=cfg, state_dict=dict(sd), torch_dtype=dtype).to(dev).eval()
+            replicas.append((m, dict(m.named_modules()), dev, dtype))
+        except Exception as e:
+            if not replicas:
+                raise
+            print(f"[sprint85_v5_post] DeBERTa replica on {dev} skipped ({e!r:.80}); using {len(replicas)} GPU(s)", flush=True)
+            break
+    del sd
+    gc.collect()
+    return replicas
+
+
+def _cleanup_deberta_replicas(replicas):
+    for m, mods, dev, _ in replicas:
+        del mods, m
+    replicas.clear()
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+
+def _run_chunks_on_replicas(chunks, worker_fn, replicas, deadline=None, allow_stop=False):
+    if not chunks:
+        return [], False
+    if len(replicas) == 1:
+        out = []
+        for idx, ch in enumerate(chunks):
+            if allow_stop and deadline is not None and time.time() > deadline - 120:
+                return out, True
+            out.append((idx, worker_fn(0, ch)))
+        return out, False
+
+    lock = threading.Lock()
+    stop_ev = threading.Event()
+    cursor = [0]
+    results = []
+
+    def _worker(rep_idx):
+        local_res = []
+        while not stop_ev.is_set():
+            if allow_stop and deadline is not None and time.time() > deadline - 120:
+                stop_ev.set()
+                break
+            with lock:
+                if cursor[0] >= len(chunks):
+                    break
+                idx = cursor[0]
+                cursor[0] += 1
+            local_res.append((idx, worker_fn(rep_idx, chunks[idx])))
+        with lock:
+            results.extend(local_res)
+
+    with ThreadPoolExecutor(max_workers=len(replicas)) as ex:
+        futs = [ex.submit(_worker, r_i) for r_i in range(len(replicas))]
+        for fut in futs:
+            fut.result()
+    return results, stop_ev.is_set()
+
+
+def score_deberta_multires(base_dir, ckpt_dir, texts, labels, clusters=None, fold_list=None, batch_size=32, deadline=None):
+    from safetensors.torch import load_file
+    from transformers import AutoTokenizer
+
     fold_list = list(range(5)) if fold_list is None else list(fold_list)
-    device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
     tok = AutoTokenizer.from_pretrained(base_dir, local_files_only=True)
-    dtype = torch.float16 if device.type == "cuda" else torch.float32
-    base = AutoModel.from_pretrained(base_dir, torch_dtype=dtype, local_files_only=True).to(device).eval()
-    mods = dict(base.named_modules())
     enc = tok(list(texts), truncation=True, max_length=384)["input_ids"]
     order = np.argsort([len(x) for x in enc], kind="stable")
     pad_id = tok.pad_token_id if tok.pad_token_id is not None else 0
+    chunks = [order[s:s + batch_size] for s in range(0, len(order), batch_size)]
     cl_map = {}
     if clusters is not None:
         for idx, cid in enumerate(clusters):
             cl_map.setdefault(int(cid), []).append(idx)
 
+    replicas = _instantiate_deberta_replicas(base_dir, max_gpus=2)
+    hid_dim = replicas[0][0].config.hidden_size * 2
     p_sum = np.zeros((len(texts), len(labels)), dtype=np.float64)
     c_sum = np.zeros((len(texts), len(labels)), dtype=np.float64)
-    with torch.no_grad():
-        for f in fold_list:
-            fdir = Path(ckpt_dir) / f"fold{f}"
-            perm = [json.loads((fdir / "meta.json").read_text())["labels"].index(l) for l in labels]
-            sd = load_file(str(fdir / "adapter_and_heads.safetensors"))
-            deltas = _apply_lora(mods, sd, scale=2.0)
-            norm = _load_norm(sd, "norm", device)
-            h_p, h_c = _load_linear(sd, "head_plain", device), _load_linear(sd, "head_cent", device)
-            feats = np.zeros((len(texts), base.config.hidden_size * 2), dtype=np.float32)
-            for s in range(0, len(order), batch_size):
-                b = order[s:s + batch_size]
-                w = max(len(enc[j]) for j in b)
-                ii = torch.full((len(b), w), pad_id, dtype=torch.long, device=device)
-                am = torch.zeros((len(b), w), dtype=torch.long, device=device)
-                for r, j in enumerate(b):
-                    ii[r, :len(enc[j])] = torch.tensor(enc[j], dtype=torch.long, device=device)
-                    am[r, :len(enc[j])] = 1
-                out = base(input_ids=ii, attention_mask=am).last_hidden_state.float()
-                if not torch.isfinite(out).all():
-                    base.to(torch.bfloat16)
-                    out = base(input_ids=ii, attention_mask=am).last_hidden_state.float()
-                    base.to(dtype)
-                m = am.unsqueeze(-1).float()
-                feats[b] = norm(torch.cat([(out * m).sum(1) / m.sum(1).clamp(min=1.0), out.masked_fill(m == 0, -1e4).max(1).values], dim=-1)).cpu().numpy()
-            p_sum += log_softmax_np(h_p(torch.tensor(feats, device=device)).cpu().numpy()[:, perm])
-            if clusters is not None:
-                feats_c = feats.copy()
-                for pos in cl_map.values():
-                    if len(pos) >= 2:
-                        feats_c[pos] -= feats_c[pos].mean(0, keepdims=True)
-                c_sum += log_softmax_np(h_c(torch.tensor(feats_c, device=device)).cpu().numpy()[:, perm])
-            _remove_lora(deltas, scale=2.0)
-    del base, mods
-    gc.collect()
-    if device.type == "cuda":
-        torch.cuda.empty_cache()
-    nf = float(len(fold_list))
+    done_folds = 0
+    last_fold_s = 0.0
+    try:
+        with torch.no_grad():
+            for f_pos, f in enumerate(fold_list):
+                if f_pos > 0 and deadline is not None and (time.time() + last_fold_s * 1.2) > (deadline - 150):
+                    print(f"[sprint85_v5_post] deb_multires deadline guard stopped before fold {f} (done={done_folds})", flush=True)
+                    break
+                ft0 = time.time()
+                fdir = Path(ckpt_dir) / f"fold{f}"
+                perm = [json.loads((fdir / "meta.json").read_text())["labels"].index(l) for l in labels]
+                sd = load_file(str(fdir / "adapter_and_heads.safetensors"))
+                rep_state = []
+                for base, mods, dev, dtype in replicas:
+                    deltas = _apply_lora(mods, sd, scale=2.0)
+                    norm = _load_norm(sd, "norm", dev)
+                    rep_state.append((base, dev, dtype, deltas, norm))
+                h_p = _load_linear(sd, "head_plain", replicas[0][2])
+                h_c = _load_linear(sd, "head_cent", replicas[0][2])
+
+                def _eval_batch(rep_idx, b):
+                    base, dev, dtype, _, norm = rep_state[rep_idx]
+                    def _run_sub(sub_b):
+                        w = max(len(enc[j]) for j in sub_b)
+                        ii = torch.full((len(sub_b), w), pad_id, dtype=torch.long, device=dev)
+                        am = torch.zeros((len(sub_b), w), dtype=torch.long, device=dev)
+                        for r, j in enumerate(sub_b):
+                            ii[r, :len(enc[j])] = torch.tensor(enc[j], dtype=torch.long, device=dev)
+                            am[r, :len(enc[j])] = 1
+                        out = base(input_ids=ii, attention_mask=am).last_hidden_state.float()
+                        if not torch.isfinite(out).all():
+                            base.to(torch.bfloat16)
+                            out = base(input_ids=ii, attention_mask=am).last_hidden_state.float()
+                            base.to(dtype)
+                        m = am.unsqueeze(-1).float()
+                        return norm(torch.cat([(out * m).sum(1) / m.sum(1).clamp(min=1.0), out.masked_fill(m == 0, -1e4).max(1).values], dim=-1)).cpu().numpy()
+                    try:
+                        return b, _run_sub(b)
+                    except torch.cuda.OutOfMemoryError:
+                        torch.cuda.empty_cache()
+                        if len(b) <= 1:
+                            raise
+                        h = len(b) // 2
+                        _, f1 = _eval_batch(rep_idx, b[:h])
+                        _, f2 = _eval_batch(rep_idx, b[h:])
+                        return b, np.vstack([f1, f2])
+
+                try:
+                    res, aborted = _run_chunks_on_replicas(chunks, _eval_batch, replicas, deadline=deadline, allow_stop=(f_pos > 0))
+                    if aborted:
+                        print(f"[sprint85_v5_post] deb_multires aborted cleanly mid-fold {f} at deadline (done={done_folds})", flush=True)
+                        break
+                    feats = np.zeros((len(texts), hid_dim), dtype=np.float32)
+                    for _, (b, arr) in res:
+                        feats[b] = arr
+                    d0 = replicas[0][2]
+                    p_sum += log_softmax_np(h_p(torch.tensor(feats, device=d0)).cpu().numpy()[:, perm])
+                    if clusters is not None:
+                        feats_c = feats.copy()
+                        for pos in cl_map.values():
+                            if len(pos) >= 2:
+                                feats_c[pos] -= feats_c[pos].mean(0, keepdims=True)
+                        c_sum += log_softmax_np(h_c(torch.tensor(feats_c, device=d0)).cpu().numpy()[:, perm])
+                    done_folds += 1
+                    last_fold_s = time.time() - ft0
+                finally:
+                    for _, _, _, deltas, _ in rep_state:
+                        _remove_lora(deltas, scale=2.0)
+    finally:
+        _cleanup_deberta_replicas(replicas)
+    if done_folds == 0:
+        return None, None
+    nf = float(done_folds)
     return p_sum / nf, (c_sum / nf if clusters is not None else None)
 
 
-def score_deberta_pairwise(base_dir, ckpt_dir, texts, labels, clusters, fold_list=None, max_partners=7, batch_size=12):
+def score_deberta_pairwise(base_dir, ckpt_dir, texts, labels, clusters, fold_list=None, max_partners=6, batch_size=16, deadline=None):
     from safetensors.torch import load_file
-    from transformers import AutoModel, AutoTokenizer
+    from transformers import AutoTokenizer
 
-    verify_pristine_deberta_dir(base_dir)
     fold_list = list(range(5)) if fold_list is None else list(fold_list)
-    device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
     tok = AutoTokenizer.from_pretrained(base_dir, local_files_only=True)
     cls_id = tok.cls_token_id if tok.cls_token_id is not None else 1
     sep_id = tok.sep_token_id if tok.sep_token_id is not None else 2
@@ -503,70 +646,107 @@ def score_deberta_pairwise(base_dir, ckpt_dir, texts, labels, clusters, fold_lis
                         if key not in seen_cl:
                             seen_cl.add(key); pairs.append(key)
 
-    dtype = torch.float16 if device.type == "cuda" else torch.float32
-    base = AutoModel.from_pretrained(base_dir, torch_dtype=dtype, local_files_only=True).to(device).eval()
-    mods = dict(base.named_modules())
+    pair_chunks = [(False, pairs[s:s + batch_size]) for s in range(0, len(pairs), batch_size)]
+    sing_chunks = [(True, singletons[s:s + batch_size]) for s in range(0, len(singletons), batch_size)]
+    all_chunks = pair_chunks + sing_chunks
 
-    def _run_batch(uv_list):
-        seqs, tts = [], []
-        for u, v in uv_list:
-            a, b = ids_clip[u], ids_clip[v]
-            seqs.append([cls_id] + a + [sep_id] + b + [sep_id])
-            tts.append([0] * (len(a) + 2) + [1] * (len(b) + 1))
-        for u, v in uv_list:
-            a, b = ids_clip[v], ids_clip[u]
-            seqs.append([cls_id] + a + [sep_id] + b + [sep_id])
-            tts.append([0] * (len(a) + 2) + [1] * (len(b) + 1))
-        mw = max(len(s) for s in seqs)
-        ii = torch.full((len(seqs), mw), pad_id, dtype=torch.long, device=device)
-        am = torch.zeros((len(seqs), mw), dtype=torch.long, device=device)
-        tt = torch.zeros((len(seqs), mw), dtype=torch.long, device=device)
-        for r, (s, t) in enumerate(zip(seqs, tts)):
-            ii[r, :len(s)] = torch.tensor(s, dtype=torch.long, device=device)
-            am[r, :len(s)] = 1
-            tt[r, :len(t)] = torch.tensor(t, dtype=torch.long, device=device)
-        out = base(input_ids=ii, attention_mask=am, token_type_ids=tt).last_hidden_state.float()
-        if not torch.isfinite(out).all():
-            base.to(torch.bfloat16)
-            out = base(input_ids=ii, attention_mask=am, token_type_ids=tt).last_hidden_state.float()
-            base.to(dtype)
-        m = am.unsqueeze(-1).float()
-        return torch.cat([(out * m).sum(1) / m.sum(1).clamp(min=1.0), out.masked_fill(m == 0, -1e4).max(1).values], dim=-1)
-
+    replicas = _instantiate_deberta_replicas(base_dir, max_gpus=2)
     p_sum = np.zeros((len(texts), len(labels)), dtype=np.float64)
-    with torch.no_grad():
-        for f in fold_list:
-            fdir = Path(ckpt_dir) / f"fold{f}"
-            perm = [json.loads((fdir / "meta.json").read_text())["labels"].index(l) for l in labels]
-            sd = load_file(str(fdir / "adapter_and_heads.safetensors"))
-            deltas = _apply_lora(mods, sd, scale=2.0)
-            norm = _load_norm(sd, "norm", device)
-            h_self, h_diff = _load_linear(sd, "head_self", device), _load_linear(sd, "head_diff", device)
-            f_acc = np.zeros((len(texts), len(labels)), dtype=np.float64)
-            f_cnt = np.zeros(len(texts), dtype=np.int32)
-            for s in range(0, len(pairs), batch_size):
-                bp = pairs[s:s + batch_size]
-                feats = norm(_run_batch(bp))
-                bl = len(bp)
-                f_ij, f_ji = feats[:bl], feats[bl:]
-                d_ij = h_diff(f_ij - f_ji)
-                lu = (h_self(f_ij) + 0.5 * d_ij).cpu().numpy()
-                lv = (h_self(f_ji) - 0.5 * d_ij).cpu().numpy()
-                for k_i, (u, v) in enumerate(bp):
-                    f_acc[u] += lu[k_i]; f_acc[v] += lv[k_i]; f_cnt[u] += 1; f_cnt[v] += 1
-            for s in range(0, len(singletons), batch_size):
-                bu = singletons[s:s + batch_size]
-                feats = norm(_run_batch([(u, u) for u in bu]))[:len(bu)]
-                lu = h_self(feats).cpu().numpy()
-                for k_i, u in enumerate(bu):
-                    f_acc[u] += lu[k_i]; f_cnt[u] += 1
-            p_sum += log_softmax_np((f_acc / np.maximum(f_cnt[:, None], 1))[:, perm])
-            _remove_lora(deltas, scale=2.0)
-    del base, mods
-    gc.collect()
-    if device.type == "cuda":
-        torch.cuda.empty_cache()
-    return p_sum / float(len(fold_list))
+    done_folds = 0
+    last_fold_s = 0.0
+    try:
+        with torch.no_grad():
+            for f_pos, f in enumerate(fold_list):
+                if f_pos > 0 and deadline is not None and (time.time() + last_fold_s * 1.2) > (deadline - 150):
+                    print(f"[sprint85_v5_post] pair_sib deadline guard stopped before fold {f} (done={done_folds})", flush=True)
+                    break
+                ft0 = time.time()
+                fdir = Path(ckpt_dir) / f"fold{f}"
+                perm = [json.loads((fdir / "meta.json").read_text())["labels"].index(l) for l in labels]
+                sd = load_file(str(fdir / "adapter_and_heads.safetensors"))
+                rep_state = []
+                for base, mods, dev, dtype in replicas:
+                    deltas = _apply_lora(mods, sd, scale=2.0)
+                    norm = _load_norm(sd, "norm", dev)
+                    h_self, h_diff = _load_linear(sd, "head_self", dev), _load_linear(sd, "head_diff", dev)
+                    rep_state.append((base, dev, dtype, deltas, norm, h_self, h_diff))
+
+                def _run_pair_batch(base, dev, dtype, uv_list):
+                    seqs, tts = [], []
+                    for u, v in uv_list:
+                        a, b = ids_clip[u], ids_clip[v]
+                        seqs.append([cls_id] + a + [sep_id] + b + [sep_id])
+                        tts.append([0] * (len(a) + 2) + [1] * (len(b) + 1))
+                    for u, v in uv_list:
+                        a, b = ids_clip[v], ids_clip[u]
+                        seqs.append([cls_id] + a + [sep_id] + b + [sep_id])
+                        tts.append([0] * (len(a) + 2) + [1] * (len(b) + 1))
+                    mw = max(len(s) for s in seqs)
+                    ii = torch.full((len(seqs), mw), pad_id, dtype=torch.long, device=dev)
+                    am = torch.zeros((len(seqs), mw), dtype=torch.long, device=dev)
+                    tt = torch.zeros((len(seqs), mw), dtype=torch.long, device=dev)
+                    for r, (s, t) in enumerate(zip(seqs, tts)):
+                        ii[r, :len(s)] = torch.tensor(s, dtype=torch.long, device=dev)
+                        am[r, :len(s)] = 1
+                        tt[r, :len(t)] = torch.tensor(t, dtype=torch.long, device=dev)
+                    out = base(input_ids=ii, attention_mask=am, token_type_ids=tt).last_hidden_state.float()
+                    if not torch.isfinite(out).all():
+                        base.to(torch.bfloat16)
+                        out = base(input_ids=ii, attention_mask=am, token_type_ids=tt).last_hidden_state.float()
+                        base.to(dtype)
+                    m = am.unsqueeze(-1).float()
+                    return torch.cat([(out * m).sum(1) / m.sum(1).clamp(min=1.0), out.masked_fill(m == 0, -1e4).max(1).values], dim=-1)
+
+                def _eval_chunk(rep_idx, item):
+                    is_sing, batch_items = item
+                    base, dev, dtype, _, norm, h_self, h_diff = rep_state[rep_idx]
+                    def _run_sub(sub_it):
+                        if is_sing:
+                            feats = norm(_run_pair_batch(base, dev, dtype, [(u, u) for u in sub_it]))[:len(sub_it)]
+                            lu = h_self(feats).cpu().numpy()
+                            return [(u, lu[k_i]) for k_i, u in enumerate(sub_it)]
+                        feats = norm(_run_pair_batch(base, dev, dtype, sub_it))
+                        bl = len(sub_it)
+                        f_ij, f_ji = feats[:bl], feats[bl:]
+                        d_ij = h_diff(f_ij - f_ji)
+                        lu = (h_self(f_ij) + 0.5 * d_ij).cpu().numpy()
+                        lv = (h_self(f_ji) - 0.5 * d_ij).cpu().numpy()
+                        out_rows = []
+                        for k_i, (u, v) in enumerate(sub_it):
+                            out_rows.append((u, lu[k_i]))
+                            out_rows.append((v, lv[k_i]))
+                        return out_rows
+                    try:
+                        return _run_sub(batch_items)
+                    except torch.cuda.OutOfMemoryError:
+                        torch.cuda.empty_cache()
+                        if len(batch_items) <= 1:
+                            raise
+                        h = len(batch_items) // 2
+                        return _eval_chunk(rep_idx, (is_sing, batch_items[:h])) + _eval_chunk(rep_idx, (is_sing, batch_items[h:]))
+
+                try:
+                    res, aborted = _run_chunks_on_replicas(all_chunks, _eval_chunk, replicas, deadline=deadline, allow_stop=(f_pos > 0))
+                    if aborted:
+                        print(f"[sprint85_v5_post] pair_sib aborted cleanly mid-fold {f} at deadline (done={done_folds})", flush=True)
+                        break
+                    f_acc = np.zeros((len(texts), len(labels)), dtype=np.float64)
+                    f_cnt = np.zeros(len(texts), dtype=np.int32)
+                    for _, rows in res:
+                        for row_idx, vec in rows:
+                            f_acc[row_idx] += vec
+                            f_cnt[row_idx] += 1
+                    p_sum += log_softmax_np((f_acc / np.maximum(f_cnt[:, None], 1))[:, perm])
+                    done_folds += 1
+                    last_fold_s = time.time() - ft0
+                finally:
+                    for _, _, _, deltas, _, _, _ in rep_state:
+                        _remove_lora(deltas, scale=2.0)
+    finally:
+        _cleanup_deberta_replicas(replicas)
+    if done_folds == 0:
+        return None
+    return p_sum / float(done_folds)
 
 
 @torch.no_grad()
@@ -761,11 +941,11 @@ def score_llm_and_optional_lora(base_dir, prefix_name, texts, labels, clusters=N
     return trace_df, lora_res
 
 
-def fit_oof_tab_lp(X_tr, y_tr, tr_prompts, c_lr=0.025, seed=42):
-    """Fast 5-fold prompt-disjoint LR OOF log-probs on tabular features (zero train leakage into meta/gauss)."""
+def fit_oof_tab_lp(X_tr, y_tr, tr_prompts, c_list=(0.015, 0.03, 0.06), seed=42):
+    """5-fold prompt-disjoint multi-C LogisticRegression OOF log-probs (100% symmetric with test predictor)."""
     p_codes = pd.factorize(tr_prompts)[0]
     uniq = np.unique(p_codes)
-    oof = np.zeros((len(y_tr), len(LABELS)), dtype=np.float64)
+    oof_p = np.zeros((len(y_tr), len(LABELS)), dtype=np.float64)
     for k in range(5):
         va_p = uniq[k::5]
         va_m = np.isin(p_codes, va_p)
@@ -773,29 +953,24 @@ def fit_oof_tab_lp(X_tr, y_tr, tr_prompts, c_lr=0.025, seed=42):
         sc = StandardScaler().fit(X_tr[tr_m])
         X_tr_s = np.clip(sc.transform(X_tr[tr_m]), -8.0, 8.0)
         X_va_s = np.clip(sc.transform(X_tr[va_m]), -8.0, 8.0)
-        lr = LogisticRegression(C=c_lr, class_weight="balanced", max_iter=500, random_state=seed + k).fit(X_tr_s, y_tr[tr_m])
-        oof[va_m] = log_softmax_np(np.log(np.clip(lr.predict_proba(X_va_s), 1e-8, 1.0)))
-    return oof
+        p_fold = np.zeros((int(va_m.sum()), len(LABELS)), dtype=np.float64)
+        for j, c_val in enumerate(c_list):
+            lr = LogisticRegression(C=c_val, class_weight="balanced", max_iter=600, random_state=seed + k + 17 * j).fit(X_tr_s, y_tr[tr_m])
+            p_fold += lr.predict_proba(X_va_s) / float(len(c_list))
+        oof_p[va_m] = p_fold
+    return log_softmax_np(np.log(np.clip(oof_p, 1e-8, 1.0)))
 
 
-def _fit_predict_tab_cpu(X_tr, y_tr, X_te, c_lr=0.025, seed=42):
+def predict_tab_lp(X_tr, y_tr, X_te, c_list=(0.015, 0.03, 0.06), seed=42):
+    """Fast scaled multi-C LogisticRegression matching fit_oof_tab_lp covariance cleanly."""
     sc = StandardScaler().fit(X_tr)
     X_tr_s = np.clip(sc.transform(X_tr), -8.0, 8.0)
     X_te_s = np.clip(sc.transform(X_te), -8.0, 8.0)
-    p_lr = LogisticRegression(C=c_lr, class_weight="balanced", max_iter=500, random_state=seed).fit(X_tr_s, y_tr).predict_proba(X_te_s)
-    probs = [(0.40, p_lr)]
-    try:
-        import lightgbm as lgb
-        probs.append((0.30, lgb.LGBMClassifier(objective="multiclass", num_class=len(LABELS), n_estimators=220, learning_rate=0.035, num_leaves=15, subsample=0.8, colsample_bytree=0.55, reg_alpha=1.0, reg_lambda=4.0, random_state=seed, verbose=-1, n_jobs=4).fit(X_tr_s, y_tr).predict_proba(X_te_s)))
-    except Exception:
-        pass
-    try:
-        from xgboost import XGBClassifier
-        probs.append((0.30, XGBClassifier(n_estimators=240, max_depth=3, learning_rate=0.035, subsample=0.8, colsample_bytree=0.55, reg_alpha=1.0, reg_lambda=4.0, tree_method="hist", device="cpu", n_jobs=4, random_state=seed).fit(X_tr_s, y_tr).predict_proba(X_te_s)))
-    except Exception:
-        pass
-    tot = sum(w for w, _ in probs)
-    return log_softmax_np(np.log(np.clip(sum((w / tot) * p for w, p in probs), 1e-8, 1.0)))
+    p_avg = np.zeros((len(X_te), len(LABELS)), dtype=np.float64)
+    for j, c_val in enumerate(c_list):
+        lr = LogisticRegression(C=c_val, class_weight="balanced", max_iter=600, random_state=seed + 17 * j).fit(X_tr_s, y_tr)
+        p_avg += lr.predict_proba(X_te_s) / float(len(c_list))
+    return log_softmax_np(np.log(np.clip(p_avg, 1e-8, 1.0)))
 
 
 def _find_manifest():
@@ -882,37 +1057,43 @@ def run_post_v1_fusion(Z_0730, labels, eff_glm_lock, train_csv, query_df, nb_t0,
     ext_y = ref["ext_v4_y"].astype(np.int64)
     clusters = infer_clusters("/kaggle/temp/qgroups/group_emb.npy", n_rows=len(te_texts), thr=0.70)
 
-    # 1. Fast CPU Pillars
+    # 1. Fast Non-Transductive CPU Pillars
     te_svc4 = fit_track_s_v2(tr_texts, tr_y, ext_texts, ext_y, te_texts)
     te_mmd = mmd_views_test(tr_texts, tr_y, ext_texts, ext_y, te_texts, n_classes=len(labels))
     te_fam_feats = run_cpu_family_specialists(tr_texts, tr_y, ext_texts, ext_y, te_texts, labels)
     streams_tr = [
-        zscore_rows(ref["oof_svc4"]), zscore_rows(ref["oof_mmd_lp"]),
-        zscore_rows(ref["oof_fam_feats"][:, :5]), zscore_rows(ref["oof_fam_feats"][:, 5:8]), zscore_rows(ref["oof_fam_feats"][:, 8:13]),
+        safe_zscore_rows(ref["oof_svc4"], floor_gap=20.0), safe_zscore_rows(ref["oof_mmd_lp"], floor_gap=None),
+        safe_zscore_rows(ref["oof_fam_feats"][:, :5], floor_gap=None),
+        safe_zscore_rows(ref["oof_fam_feats"][:, 5:8], floor_gap=None),
+        safe_zscore_rows(ref["oof_fam_feats"][:, 8:13], floor_gap=None),
     ]
     streams_te = [
-        zscore_rows(te_svc4), zscore_rows(te_mmd),
-        zscore_rows(te_fam_feats[:, :5]), zscore_rows(te_fam_feats[:, 5:8]), zscore_rows(te_fam_feats[:, 8:13]),
+        safe_zscore_rows(te_svc4, floor_gap=20.0), safe_zscore_rows(te_mmd, floor_gap=None),
+        safe_zscore_rows(te_fam_feats[:, :5], floor_gap=None),
+        safe_zscore_rows(te_fam_feats[:, 5:8], floor_gap=None),
+        safe_zscore_rows(te_fam_feats[:, 8:13], floor_gap=None),
     ]
     names = ["svc4", "mmd", "fam_c", "fam_g", "fam_o"]
 
-    # 2. Pristine DeBERTa-v3-Large MultiRes + Pairwise Sibling Comparator
+    # 2. Pristine DeBERTa-v3-Large MultiRes + Pairwise Sibling Comparator (2x GPU + strict deadline guards)
     deb_dir = verify_pristine_deberta_dir(ds_root / "pristine_deberta_v3_large")
     ckpt_root = ds_root / "adapters"
     if time.time() < deadline - 240:
         try:
-            deb_p, deb_c = score_deberta_multires(deb_dir, ckpt_root / "deberta_v3_multires", te_texts, labels, clusters=clusters, fold_list=deb_fold_list)
-            streams_tr.extend([zscore_rows(ref["deb_p"]), zscore_rows(ref["deb_c"])])
-            streams_te.extend([zscore_rows(deb_p), zscore_rows(deb_c)])
-            names.extend(["deb_p", "deb_c"])
+            deb_p, deb_c = score_deberta_multires(deb_dir, ckpt_root / "deberta_v3_multires", te_texts, labels, clusters=clusters, fold_list=deb_fold_list, deadline=deadline)
+            if deb_p is not None and deb_c is not None:
+                streams_tr.extend([safe_zscore_rows(ref["deb_p"], floor_gap=20.0), safe_zscore_rows(ref["deb_c"], floor_gap=20.0)])
+                streams_te.extend([safe_zscore_rows(deb_p, floor_gap=20.0), safe_zscore_rows(deb_c, floor_gap=20.0)])
+                names.extend(["deb_p", "deb_c"])
         except Exception as e:
             print(f"[sprint85_v5_post] deb_multires skipped: {e!r}", flush=True)
     if time.time() < deadline - 240:
         try:
-            pair_te = score_deberta_pairwise(deb_dir, ckpt_root / "deberta_pairwise_sib", te_texts, labels, clusters=clusters, fold_list=deb_fold_list)
-            streams_tr.append(zscore_rows(ref["pair_lg"]))
-            streams_te.append(zscore_rows(pair_te))
-            names.append("pair_sib")
+            pair_te = score_deberta_pairwise(deb_dir, ckpt_root / "deberta_pairwise_sib", te_texts, labels, clusters=clusters, fold_list=deb_fold_list, deadline=deadline)
+            if pair_te is not None:
+                streams_tr.append(safe_zscore_rows(ref["pair_lg"], floor_gap=20.0))
+                streams_te.append(safe_zscore_rows(pair_te, floor_gap=20.0))
+                names.append("pair_sib")
         except Exception as e:
             print(f"[sprint85_v5_post] pair_sib skipped: {e!r}", flush=True)
 
@@ -930,8 +1111,8 @@ def run_post_v1_fusion(Z_0730, labels, eff_glm_lock, train_csv, query_df, nb_t0,
             if tdf is not None: trace_dfs["qwen3_8b"] = tdf
             if qres is not None:
                 q_p, q_c, z512_te = qres
-                streams_tr.extend([zscore_rows(ref["q8m_p"]), zscore_rows(ref["q8m_c"])])
-                streams_te.extend([zscore_rows(q_p), zscore_rows(q_c)])
+                streams_tr.extend([safe_zscore_rows(ref["q8m_p"], floor_gap=20.0), safe_zscore_rows(ref["q8m_c"], floor_gap=20.0)])
+                streams_te.extend([safe_zscore_rows(q_p, floor_gap=20.0), safe_zscore_rows(q_c, floor_gap=20.0)])
                 names.extend(["q8m_p", "q8m_c"])
         except Exception as e:
             print(f"[sprint85_v5_post] qwen3_8b skipped: {e!r}", flush=True)
@@ -941,8 +1122,8 @@ def run_post_v1_fusion(Z_0730, labels, eff_glm_lock, train_csv, query_df, nb_t0,
             if tdf is not None: trace_dfs["llama31_8b"] = tdf
             if lres is not None:
                 l_p, l_c, _ = lres
-                streams_tr.extend([zscore_rows(ref["ll8_p"]), zscore_rows(ref["ll8_c"])])
-                streams_te.extend([zscore_rows(l_p), zscore_rows(l_c)])
+                streams_tr.extend([safe_zscore_rows(ref["ll8_p"], floor_gap=20.0), safe_zscore_rows(ref["ll8_c"], floor_gap=20.0)])
+                streams_te.extend([safe_zscore_rows(l_p, floor_gap=20.0), safe_zscore_rows(l_c, floor_gap=20.0)])
                 names.extend(["ll8_p", "ll8_c"])
         except Exception as e:
             print(f"[sprint85_v5_post] llama31_8b skipped: {e!r}", flush=True)
@@ -954,7 +1135,7 @@ def run_post_v1_fusion(Z_0730, labels, eff_glm_lock, train_csv, query_df, nb_t0,
             except Exception as e:
                 print(f"[sprint85_v5_post] {pfx} TRACE skipped: {e!r}", flush=True)
 
-    # 4. Scaled Tabular TRACE+CrossRatios+Stylo+Fam -> Clean 18-dim log-prob stream -> Meta + Scaled Gauss
+    # 4. Symmetric Multi-C Tabular TRACE+CrossRatios+Stylo+Fam -> Meta + Scaled Gauss
     sty_te = extract_stylometry(te_texts)
     X_tab_tr_parts = [ref["X_stylo_tr"].astype(np.float32), ref["oof_fam_feats"].astype(np.float32)]
     X_tab_te_parts = [sty_te.astype(np.float32), te_fam_feats.astype(np.float32)]
@@ -970,20 +1151,20 @@ def run_post_v1_fusion(Z_0730, labels, eff_glm_lock, train_csv, query_df, nb_t0,
             X_tab_te_parts.append(np.nan_to_num(te_trace_df[common_cols].to_numpy(np.float32), copy=True, nan=0.0, posinf=0.0, neginf=0.0))
 
     X_tab_tr, X_tab_te = np.hstack(X_tab_tr_parts), np.hstack(X_tab_te_parts)
-    oof_tab_lp = fit_oof_tab_lp(X_tab_tr, tr_y, tr_prompts, c_lr=0.025, seed=42)
-    te_tab_lp = _fit_predict_tab_cpu(X_tab_tr, tr_y, X_tab_te, c_lr=0.025, seed=42)
-    streams_tr.append(zscore_rows(oof_tab_lp))
-    streams_te.append(zscore_rows(te_tab_lp))
+    oof_tab_lp = fit_oof_tab_lp(X_tab_tr, tr_y, tr_prompts, c_list=(0.015, 0.03, 0.06), seed=42)
+    te_tab_lp = predict_tab_lp(X_tab_tr, tr_y, X_tab_te, c_list=(0.015, 0.03, 0.06), seed=42)
+    streams_tr.append(safe_zscore_rows(oof_tab_lp, floor_gap=20.0))
+    streams_te.append(safe_zscore_rows(te_tab_lp, floor_gap=20.0))
     names.append("tab_lp")
 
     X_meta_tr, X_meta_te = np.hstack(streams_tr), np.hstack(streams_te)
-    meta_lp = _fit_predict_tab_cpu(X_meta_tr, tr_y, X_meta_te, c_lr=0.03, seed=55)
+    meta_lp = predict_tab_lp(X_meta_tr, tr_y, X_meta_te, c_list=(0.02, 0.04, 0.08), seed=55)
 
     import gauss as _ga
     Xg_tr, Xg_te = _compute_scaled_gauss_matrices(X_meta_tr, X_meta_te, z512_tr=ref["z512_q3"] if z512_te is not None else None, z512_te=z512_te)
     prm = _ga.fit(Xg_tr, tr_y, tr_prompts, {"d": 128, "repel": True, "iters": 5})
     gauss_lp = log_softmax_np(_ga.scores(Xg_te, clusters, prm, Tg=2.0))
-    lp_s85 = log_softmax_np(0.55 * zscore_rows(gauss_lp) + 0.45 * zscore_rows(meta_lp))
+    lp_s85 = log_softmax_np(0.55 * safe_zscore_rows(gauss_lp, floor_gap=20.0) + 0.45 * safe_zscore_rows(meta_lp, floor_gap=20.0))
 
     w_ens = 0.26 if v1_applied else 0.42
     max_flip = 0.25 if v1_applied else 0.40
@@ -994,27 +1175,40 @@ def run_post_v1_fusion(Z_0730, labels, eff_glm_lock, train_csv, query_df, nb_t0,
 
 def run_smoke_check(train_df, sample_df, manifest_override=None):
     mpath = manifest_override if manifest_override else _find_manifest()
+    labels = sorted(train_df["model"].unique())
+    deb_fwd = "skipped"
     if mpath:
         ds_root = Path(mpath).parent
-        verify_pristine_deberta_dir(ds_root / "pristine_deberta_v3_large")
+        deb_dir = verify_pristine_deberta_dir(ds_root / "pristine_deberta_v3_large")
         ref = np.load(ds_root / "train_v4_ref.npz", allow_pickle=True)
         assert ref["ids"].shape[0] == len(train_df)
+        smoke_texts = sample_df["text"].fillna("").astype(str).head(2).tolist()
+        if smoke_texts:
+            sp, _ = score_deberta_multires(
+                deb_dir, ds_root / "adapters/deberta_v3_multires", smoke_texts, labels,
+                clusters=np.zeros(len(smoke_texts), dtype=np.int32), fold_list=[0], batch_size=2,
+            )
+            assert sp is not None and sp.shape == (len(smoke_texts), len(labels)) and np.isfinite(sp).all()
+            deb_fwd = "ok"
+
+    bad = np.array([[-np.inf, -9999.0, np.nan, -1.0] + [-2.0] * 14, [-5.0] * 18], dtype=np.float64)
+    zs_b = safe_zscore_rows(bad, floor_gap=20.0)
+    assert np.isfinite(zs_b).all()
+
     rng = np.random.default_rng(7)
-    labels = sorted(train_df["model"].unique())
     Z0 = rng.normal(size=(36, 18)) * 2.0; Z0 -= logsumexp(Z0, axis=1, keepdims=True)
     Z1 = rng.normal(size=(36, 18))
     prot = np.zeros(36, dtype=bool); prot[:6] = True
     cur = np.asarray(labels)[Z0.argmax(1)]
-    # Test BOTH V1=ON and V1=OFF in smoke check
-    Zx_on = reconstruct_exact_post_v1_lp(Z0, Z0, Z0, {"status": "applied"}, prot, None, None, labels, cur)
-    Zx_off = reconstruct_exact_post_v1_lp(Z1, Z0, None, {}, np.zeros(36, dtype=bool), None, None, labels, cur)
+    Zx_on = reconstruct_exact_post_v1_lp(Z0, Z0, Z0, {"status": "applied"}, prot, prot, None, None, labels, cur)
+    Zx_off = reconstruct_exact_post_v1_lp(Z1, Z0, None, {}, np.zeros(36, dtype=bool), prot, None, None, labels, cur)
     h_tgt = float(np.clip(entropy_of_lp(Zx_on), 0.15, 2.20))
     assert abs(entropy_of_lp(match_temperature(Z1, h_tgt) * (Z1 - Z1.mean(1, keepdims=True))) - h_tgt) < 1e-2
     P_on = safe_fuse_post_v1(Zx_on, Z1, prot, w_ens=0.26, max_flip_rate=0.25)
     P_off = safe_fuse_post_v1(Zx_off, Z1, np.zeros(36, dtype=bool), w_ens=0.42, max_flip_rate=0.40)
     assert np.isfinite(P_on).all() and np.isfinite(P_off).all() and np.array_equal(P_on[prot].argmax(1), Zx_on[prot].argmax(1))
     assert extract_stylometry(sample_df["text"].fillna("").astype(str).tolist()).shape[1] >= 79
-    print(f"[sprint85_v5_post] smoke ok (manifest={'yes' if mpath else 'no'})", flush=True)
+    print(f"[sprint85_v5_post] smoke ok (manifest={'yes' if mpath else 'no'}, deb_forward={deb_fwd})", flush=True)
 '''
 
 
@@ -1033,11 +1227,11 @@ def build_v5_notebook():
 
     # Cell 0: Overview
     nb["cells"][0]["source"] = [
-        "# Name That LLM | Sprint-85 v5 Grandmaster Fixed (V1=ON/OFF Safe + Scaled Gauss + Pristine DeBERTa + ATLAS-Lite)\n\n"
-        "Fixes all `v2` (`0.679`) and `v4` (`0.685`) bugs cleanly and reuses `ntl-sprint85-v4-assets` unchanged:\n"
+        "# Name That LLM | Sprint-85 v5 Hardened Grandmaster (V1=ON/OFF Safe + Scaled Gauss + 2xGPU Deadline-Guarded DeBERTa)\n\n"
+        "Fixes all `v2` (`0.679`), `v4` (`0.685`), and `v5.0` audit issues cleanly while reusing `ntl-sprint85-v4-assets` unchanged:\n"
         "1. **Clean 44 `dataSources` + `>1 MB` `.gguf` size guard:** Never blocked by wiped `232 B` `jamesliebel` pins/stubs.\n"
-        "2. **Cell 22:** Keeps `--group_sim '0.70'` untouched and enables `infer.py --atlas_mode lite --atlas_k 4 --atlas_member_w 0.20` when `atlas_bundle.json` is mounted.\n"
-        "3. **Cell 29 (`sprint85_v5_post.py`):** Fixes `V1=OFF` `reconstruct_exact_post_v1_lp` skip bug, fixes `gauss.fit` feature scaling (`StandardScaler`), includes `build_cross_model_ratios` + optional `Qwen3-4B / Qwen2.5-7B TRACE`, and applies regime-aware fusion (`V1=ON`: `w_ens=0.26`, GLM locked; `V1=OFF`: `w_ens=0.42`, full 18-class upgrade).\n"
+        "2. **Cell 22 & Cell 24:** Keeps `Cell 22` (`0730.ipynb`, `--group_sim '0.70'`, no `--atlas_mode` dilution/timeout) intact and reserves `36 min` before `8.80h` via `V1_DEADLINE_H = 8.20`.\n"
+        "3. **Cell 29 (`sprint85_v5_post.py`):** Fixes `V1=OFF` `reconstruct_exact_post_v1_lp` + GLM margin preservation, fixes `gauss.fit` feature scaling (`StandardScaler` + `safe_zscore_rows`), enforces non-transductive TF-IDF + symmetric multi-C LogisticRegression, uses `weights_only=True` state-dict `2x GPU` DeBERTa with hard fold/batch deadline guards, and applies regime-aware fusion (`V1=ON`: `w_ens=0.26`, GLM locked; `V1=OFF`: `w_ens=0.42`, full 18-class upgrade).\n"
     ]
 
     # Cells 2, 3, 4: top-level _glob/_os, >1MB real GGUF check, decouple jamesliebel slugs
@@ -1065,27 +1259,14 @@ def build_v5_notebook():
         c4 = c4.replace(f'"{_gs}", ', "")
     nb["cells"][4]["source"] = c4.splitlines(keepends=True)
 
-    # Cell 22: keep --group_sim 0.70, enable --atlas_mode lite cleanly if atlas_bundle.json exists
+    # Cell 22: keep BASE_NB untouched (--group_sim '0.70', NO --atlas_mode lite dilution or timeout risk)
     c22 = "".join(nb["cells"][22]["source"])
-    assert "'--group_sim', '0.70'" in c22
-    _anchor_cmd = "           '--comp_path', '/kaggle/working/comp_logit.npy', '--comp_w', '0.0', '--out', OUT, '--save_final_logits', FINAL_LOGITS]"
-    assert _anchor_cmd in c22
-    _atlas_setup = (
-        "    _atlas_hits = sorted(__import__('glob').glob('/kaggle/input/**/atlas_bundle.json', recursive=True))\n"
-        "    _atlas_flags = ['--atlas_dir', os.path.dirname(_atlas_hits[0]), '--atlas_base', B8, '--atlas_mode', 'lite', '--atlas_k', '4', '--atlas_member_w', '0.20', '--atlas_deadline', str(NB_T0 + RUN_LIMIT_S - 1800)] if _atlas_hits else []\n"
-    )
-    c22 = c22.replace("    OUT = '/kaggle/working/submission.parquet'", _atlas_setup + "    OUT = '/kaggle/working/submission.parquet'", 1)
-    c22 = c22.replace(
-        _anchor_cmd,
-        "           '--comp_path', '/kaggle/working/comp_logit.npy', '--comp_w', '0.0', *_atlas_flags, '--out', OUT, '--save_final_logits', FINAL_LOGITS]",
-        1,
-    )
-    nb["cells"][22]["source"] = c22.splitlines(keepends=True)
+    assert "'--group_sim', '0.70'" in c22 and "'--atlas_mode'" not in c22
 
-    # Cell 24: reserve >=39 min for Post-V1
+    # Cell 24: reserve 36 min up to 8.80h + 12 min hard margin before 9.00h
     c24 = "".join(nb["cells"][24]["source"])
     assert "V1_DEADLINE_H = 8.8" in c24
-    nb["cells"][24]["source"] = c24.replace("V1_DEADLINE_H = 8.8", "V1_DEADLINE_H = 8.35", 1).splitlines(keepends=True)
+    nb["cells"][24]["source"] = c24.replace("V1_DEADLINE_H = 8.8", "V1_DEADLINE_H = 8.20", 1).splitlines(keepends=True)
 
     # Cell 26: ignore <1MB GGUF stubs & gracefully disable V1 if segments incomplete
     c26 = "".join(nb["cells"][26]["source"])
@@ -1116,13 +1297,14 @@ def build_v5_notebook():
                 import traceback as _tb
                 import sprint85_v5_post as _s85p
                 _v1_app = bool(isinstance(_report, dict) and _report.get('status') == 'applied')
-                _eff_lock = (_v1_glm_mask if _v1_app else _protect)
+                _eff_lock = (_v1_glm_mask if _v1_app else np.zeros(len(query_df), dtype=bool))
                 _Z_exact = _s85p.reconstruct_exact_post_v1_lp(
                     refined_lp,
                     base_lp,
                     _post if _v1_app else None,
                     _report,
                     _eff_lock,
+                    _v1_glm_mask,
                     _sib_adj,
                     _sib_keep,
                     labels,
@@ -1191,60 +1373,69 @@ def benchmark_v5_oof():
         val_qcl_70[va_i] = c_va + off
         off += int(c_va.max()) + 1
 
-    X_tab_raw = np.hstack([ref["X_stylo_tr"], ref["X_trace_kag"], ref["oof_fam_feats"]]).astype(np.float32)
-    oof_tab = np.zeros((len(tr), 18), dtype=np.float64)
-    for f_i, (tr_i, va_i) in enumerate(folds):
-        sc = StandardScaler().fit(X_tab_raw[tr_i])
-        lr = LogisticRegression(C=0.025, class_weight="balanced", max_iter=600, random_state=42 + f_i).fit(np.clip(sc.transform(X_tab_raw[tr_i]), -8, 8), y[tr_i])
-        oof_tab[va_i] = np.log(np.clip(lr.predict_proba(np.clip(sc.transform(X_tab_raw[va_i]), -8, 8)), 1e-8, 1.0))
-
-    X_meta = np.hstack([
-        zscore_rows(ref["oof_svc4"]), zscore_rows(ref["oof_mmd_lp"]),
-        zscore_rows(ref["oof_fam_feats"][:, :5]), zscore_rows(ref["oof_fam_feats"][:, 5:8]), zscore_rows(ref["oof_fam_feats"][:, 8:13]),
-        zscore_rows(ref["deb_p"]), zscore_rows(ref["deb_c"]), zscore_rows(ref["pair_lg"]),
-        zscore_rows(ref["q8m_p"]), zscore_rows(ref["q8m_c"]),
-        zscore_rows(ref["ll8_p"]), zscore_rows(ref["ll8_c"]),
-        zscore_rows(oof_tab),
-    ]).astype(np.float64)
-
-    gauss_ns = _load_gauss_ns()
-    z512 = ref["z512_q3"].astype(np.float64)
-    from sklearn.decomposition import PCA
-    from scipy.special import log_softmax, softmax
-
-    oof_lr = np.zeros((len(tr), 18), dtype=np.float64)
-    oof_g = np.zeros((len(tr), 18), dtype=np.float64)
-    for f_i, (tr_i, va_i) in enumerate(folds):
-        sc_m = StandardScaler().fit(X_meta[tr_i])
-        m_tr, m_va = np.clip(sc_m.transform(X_meta[tr_i]), -8, 8), np.clip(sc_m.transform(X_meta[va_i]), -8, 8)
-        lr = LogisticRegression(C=0.03, class_weight="balanced", max_iter=600, random_state=55 + f_i).fit(m_tr, y[tr_i])
-        oof_lr[va_i] = log_softmax(np.log(np.clip(lr.predict_proba(m_va), 1e-8, 1.0)), axis=1)
-        pca = PCA(n_components=96, random_state=42).fit(z512[tr_i])
-        zt_tr, zt_va = pca.transform(z512[tr_i]), pca.transform(z512[va_i])
-        sc_z = StandardScaler().fit(zt_tr)
-        Xg_tr = np.hstack([m_tr, np.clip(sc_z.transform(zt_tr), -8, 8)])
-        Xg_va = np.hstack([m_va, np.clip(sc_z.transform(zt_va), -8, 8)])
-        assert float(Xg_tr.std(axis=0).max()) < 2.5
-        prm = gauss_ns["fit"](Xg_tr, y[tr_i], prompts[tr_i], {"d": 128, "repel": True, "iters": 5})
-        oof_g[va_i] = log_softmax(gauss_ns["scores"](Xg_va, val_qcl_70[va_i], prm, Tg=2.0), axis=1)
-
-    lp_v5 = log_softmax(0.55 * zscore_rows(oof_g) + 0.45 * zscore_rows(oof_lr), axis=1)
-    held = np.load(HELD_PATH, allow_pickle=True)
-    q8 = np.load(SPLIT_DIR / "oof_reference.npz")
-    wm = np.load(WEMM_PATH)
-    perm_h = [list(held["labels"]).index(l) for l in labels]
-    s10_sp = 0.40 * zscore_rows(q8["plain"][:, perm_h]) + 0.30 * zscore_rows(wm["plain"][:, perm_h]) + 0.30 * zscore_rows(held["style"][:, perm_h])
-    v1_sp = 0.30 * zscore_rows(q8["plain"][:, perm_h]) + 0.20 * zscore_rows(wm["plain"][:, perm_h]) + 0.20 * zscore_rows(held["style"][:, perm_h]) + 0.30 * zscore_rows(held["pb115"][:, perm_h])
-    draws_k15 = sample_cluster_draws(prompts, y, all_idx, 1, 5, n_draws=50, seed=2026)
-
     import importlib
-    sys.path.insert(0, str(OUT_DIR / "src"))
-    res_out = {"v5_standalone_thr70": float(balanced_accuracy_score(y, lp_v5.argmax(1))), "v5_gauss_thr70": float(balanced_accuracy_score(y, oof_g.argmax(1)))}
-
     with tempfile.TemporaryDirectory() as td:
         (Path(td) / "sp5.py").write_text("".join(json.loads(DEST_NB.read_text(encoding="utf-8"))["cells"][29]["source"]).split("\n", 1)[1], encoding="utf-8")
         sys.path.insert(0, td)
         sp5 = importlib.import_module("sp5")
+
+        X_tab_raw = np.hstack([ref["X_stylo_tr"], ref["oof_fam_feats"], ref["X_trace_kag"]]).astype(np.float32)
+        c_tab = (0.015, 0.03, 0.06)
+        oof_tab_p = np.zeros((len(tr), 18), dtype=np.float64)
+        for f_i, (tr_i, va_i) in enumerate(folds):
+            sc = StandardScaler().fit(X_tab_raw[tr_i])
+            xtr_s, xva_s = np.clip(sc.transform(X_tab_raw[tr_i]), -8, 8), np.clip(sc.transform(X_tab_raw[va_i]), -8, 8)
+            for j, c_val in enumerate(c_tab):
+                lr = LogisticRegression(C=c_val, class_weight="balanced", max_iter=600, random_state=42 + f_i + 17 * j).fit(xtr_s, y[tr_i])
+                oof_tab_p[va_i] += lr.predict_proba(xva_s) / float(len(c_tab))
+        oof_tab = sp5.log_softmax_np(np.log(np.clip(oof_tab_p, 1e-8, 1.0)))
+
+        X_meta = np.hstack([
+            sp5.safe_zscore_rows(ref["oof_svc4"], floor_gap=20.0), sp5.safe_zscore_rows(ref["oof_mmd_lp"], floor_gap=None),
+            sp5.safe_zscore_rows(ref["oof_fam_feats"][:, :5], floor_gap=None),
+            sp5.safe_zscore_rows(ref["oof_fam_feats"][:, 5:8], floor_gap=None),
+            sp5.safe_zscore_rows(ref["oof_fam_feats"][:, 8:13], floor_gap=None),
+            sp5.safe_zscore_rows(ref["deb_p"], floor_gap=20.0), sp5.safe_zscore_rows(ref["deb_c"], floor_gap=20.0),
+            sp5.safe_zscore_rows(ref["pair_lg"], floor_gap=20.0),
+            sp5.safe_zscore_rows(ref["q8m_p"], floor_gap=20.0), sp5.safe_zscore_rows(ref["q8m_c"], floor_gap=20.0),
+            sp5.safe_zscore_rows(ref["ll8_p"], floor_gap=20.0), sp5.safe_zscore_rows(ref["ll8_c"], floor_gap=20.0),
+            sp5.safe_zscore_rows(oof_tab, floor_gap=20.0),
+        ]).astype(np.float64)
+
+        gauss_ns = _load_gauss_ns()
+        z512 = ref["z512_q3"].astype(np.float64)
+        from sklearn.decomposition import PCA
+        from scipy.special import log_softmax, softmax
+
+        c_meta = (0.02, 0.04, 0.08)
+        oof_lr_p = np.zeros((len(tr), 18), dtype=np.float64)
+        oof_g = np.zeros((len(tr), 18), dtype=np.float64)
+        for f_i, (tr_i, va_i) in enumerate(folds):
+            sc_m = StandardScaler().fit(X_meta[tr_i])
+            m_tr, m_va = np.clip(sc_m.transform(X_meta[tr_i]), -8, 8), np.clip(sc_m.transform(X_meta[va_i]), -8, 8)
+            for j, c_val in enumerate(c_meta):
+                lr = LogisticRegression(C=c_val, class_weight="balanced", max_iter=600, random_state=55 + f_i + 17 * j).fit(m_tr, y[tr_i])
+                oof_lr_p[va_i] += lr.predict_proba(m_va) / float(len(c_meta))
+            pca = PCA(n_components=96, random_state=42).fit(z512[tr_i])
+            zt_tr, zt_va = pca.transform(z512[tr_i]), pca.transform(z512[va_i])
+            sc_z = StandardScaler().fit(zt_tr)
+            Xg_tr = np.hstack([m_tr, np.clip(sc_z.transform(zt_tr), -8, 8)])
+            Xg_va = np.hstack([m_va, np.clip(sc_z.transform(zt_va), -8, 8)])
+            assert float(Xg_tr.std(axis=0).max()) < 2.5
+            prm = gauss_ns["fit"](Xg_tr, y[tr_i], prompts[tr_i], {"d": 128, "repel": True, "iters": 5})
+            oof_g[va_i] = log_softmax(gauss_ns["scores"](Xg_va, val_qcl_70[va_i], prm, Tg=2.0), axis=1)
+
+        oof_lr = log_softmax(np.log(np.clip(oof_lr_p, 1e-8, 1.0)), axis=1)
+        lp_v5 = log_softmax(0.55 * sp5.safe_zscore_rows(oof_g, floor_gap=20.0) + 0.45 * sp5.safe_zscore_rows(oof_lr, floor_gap=20.0), axis=1)
+        held = np.load(HELD_PATH, allow_pickle=True)
+        q8 = np.load(SPLIT_DIR / "oof_reference.npz")
+        wm = np.load(WEMM_PATH)
+        perm_h = [list(held["labels"]).index(l) for l in labels]
+        s10_sp = 0.40 * zscore_rows(q8["plain"][:, perm_h]) + 0.30 * zscore_rows(wm["plain"][:, perm_h]) + 0.30 * zscore_rows(held["style"][:, perm_h])
+        v1_sp = 0.30 * zscore_rows(q8["plain"][:, perm_h]) + 0.20 * zscore_rows(wm["plain"][:, perm_h]) + 0.20 * zscore_rows(held["style"][:, perm_h]) + 0.30 * zscore_rows(held["pb115"][:, perm_h])
+        draws_k15 = sample_cluster_draws(prompts, y, all_idx, 1, 5, n_draws=50, seed=2026)
+
+        res_out = {"v5_standalone_thr70": float(balanced_accuracy_score(y, lp_v5.argmax(1))), "v5_gauss_thr70": float(balanced_accuracy_score(y, oof_g.argmax(1)))}
         for tag, base_sp, w_ens, max_flip, v1_on in [("v1_off", s10_sp, 0.42, 0.40, False), ("v1_on", v1_sp, 0.26, 0.25, True)]:
             P_b = slack_sinkhorn(base_sp, val_qcl_70, tau=0.25, col_cap=1.04, iters=25, blend_w=0.30)
             Z_b = np.log(np.clip(P_b, 1e-12, 1.0))
@@ -1254,8 +1445,7 @@ def benchmark_v5_oof():
             P_f = sp5.safe_fuse_post_v1(Z_b, lp_v5, lock, w_ens=w_ens, max_flip_rate=max_flip)
             P_b_t = apply_typographic_invariants(softmax(Z_b, axis=1), tr_texts, labels)
             P_f_t = apply_typographic_invariants(P_f, tr_texts, labels)
-            # Single passage (no cluster)
-            sp_fuse = ((1.0 - w_ens) * zscore_rows(base_sp) + w_ens * zscore_rows(oof_lr))
+            sp_fuse = ((1.0 - w_ens) * zscore_rows(base_sp) + w_ens * sp5.safe_zscore_rows(oof_lr, floor_gap=20.0))
             ba_sp_b = float(balanced_accuracy_score(y, base_sp.argmax(1)))
             ba_sp_f = float(balanced_accuracy_score(y, sp_fuse.argmax(1)))
             k15_b = float(np.mean([balanced_accuracy_score(y[d], P_b_t[d].argmax(1)) for d in draws_k15]))
@@ -1271,25 +1461,37 @@ def benchmark_v5_oof():
 
 
 def verify_v5():
+    import io as _io
+    from contextlib import redirect_stdout as _redir
     from scipy.special import logsumexp as _lse
+    import torch
+    from transformers import AutoConfig, AutoModel
 
-    print("\n=== Verification 1: Notebook Structure, Clean Metadata & Compile Check ===")
+    print("\n=== Verification 1: Notebook Structure, Zero Cell 5 Glob Collisions & Compile Check ===")
     loaded = json.loads(DEST_NB.read_text(encoding="utf-8"))
     assert len(loaded["cells"]) == 34 and len(loaded["metadata"]["kaggle"]["dataSources"]) == 44
     assert not any(d.get("sourceId") in {21639905, 21641030, 21641805} for d in loaded["metadata"]["kaggle"]["dataSources"])
     assert "'--group_sim', '0.70'" in "".join(loaded["cells"][22]["source"])
-    assert "'--atlas_mode', 'lite'" in "".join(loaded["cells"][22]["source"])
-    assert "V1_DEADLINE_H = 8.35" in "".join(loaded["cells"][24]["source"])
+    assert "'--atlas_mode'" not in "".join(loaded["cells"][22]["source"])
+    assert "V1_DEADLINE_H = 8.20" in "".join(loaded["cells"][24]["source"])
     for c_i in (2, 3, 4):
         assert "glm53-flash-iq3xxs-segs-mirror" not in "".join(loaded["cells"][c_i]["source"])
     assert "except AssertionError as _e_segs:" in "".join(loaded["cells"][26]["source"])
+
+    # Verify zero Cell 5 glob collisions with DS_DIR (ntl-sprint85-v4-assets)
+    ds_files = [str(p.relative_to(DS_DIR)).replace("\\", "/") for p in DS_DIR.rglob("*") if p.is_file()]
+    c5_forbidden_names = {"heads.pt", "heads.safetensors", "paired_token_features.parquet", "ntl666-cache-parts.json", "manifest.json"}
+    assert not any(Path(f).name in c5_forbidden_names for f in ds_files)
+    assert not any(f.endswith(("deberta_v3_large/meta.json", "lora_qwen3_14b/meta.json", "lora_qwen25_14b/meta.json", "q8v5/meta.json", "q14v5/meta.json", "ll8v5/meta.json")) for f in ds_files)
+    assert not any("/qwen-3/" in f or "/llama-3-1-8b-base/" in f or "/qwen2.5/" in f for f in ds_files)
+
     for idx, cell in enumerate(loaded["cells"], 1):
         if cell["cell_type"] != "code":
             continue
         src = "".join(cell["source"])
         body = src.split("\n", 1)[1] if src.startswith("%%writefile ") else src
         compile(body, f"cell_{idx}", "exec")
-    print("All 34 cells & %%writefile modules compiled cleanly (44 dataSources, group_sim=0.70, atlas_mode=lite).")
+    print("All 34 cells compiled cleanly (44 dataSources, Cell 22 intact with group_sim=0.70, V1_DEADLINE_H=8.20, 0 Cell 5 glob collisions).")
 
     with tempfile.TemporaryDirectory() as tmpd:
         tmp = Path(tmpd)
@@ -1319,7 +1521,6 @@ def verify_v5():
         pb_mk = mk / "datasets/lumibee/ntl-prefixb-full-115"
         for fn in KI.PB115_FILES:
             (pb_mk / fn).write_text('{"format":"ntl-prefixb-115-v1","features_54":' + json.dumps([f"a{i}" for i in range(54)]) + ',"features_61":' + json.dumps([f"b{i}" for i in range(61)]) + '}' if fn == "spec.json" else "x", encoding="utf-8")
-        # 232B fake stub must NOT count as real GGUF
         (mk / "datasets/jamesliebel/flash_iq3xxs-seg-1-of-06-fake.gguf").parent.mkdir(parents=True, exist_ok=True)
         (mk / "datasets/jamesliebel/flash_iq3xxs-seg-1-of-06-fake.gguf").write_bytes(b"x" * 232)
         assert KI.check(mk) == pb_mk
@@ -1327,7 +1528,11 @@ def verify_v5():
         assert len(f_real) == 0, "232B stub should be rejected"
         print("  Cell 2 execution + 232B stub rejection passed 100%.")
 
-        print("\n=== Verification 3: V1=ON AND V1=OFF Exact Reconstruction + Scaled Fusion Tests ===")
+        print("\n=== Verification 3: V1=ON/OFF Reconstruction (0 Tie-Breaks), safe_zscore_rows, Deadline Cutoff & E2E Fusion ===")
+        bad_mat = np.array([[-np.inf, -9999.0, np.nan, -1.5] + [-2.0] * 14, [-1000.0] + [-3.0] * 17], dtype=np.float64)
+        zs_bad = post_mod.safe_zscore_rows(bad_mat, floor_gap=20.0)
+        assert np.isfinite(zs_bad).all() and abs(float(zs_bad.mean())) < 1e-6
+
         tr_df = pd.read_csv(TRAIN_PATH, dtype={"id": str})
         labels = sorted(tr_df["model"].unique())
         mock_te = tr_df[tr_df["prompt_id"].isin(tr_df["prompt_id"].unique()[:3])].reset_index(drop=True)
@@ -1340,35 +1545,65 @@ def verify_v5():
         cur_on = np.asarray(labels)[_post.argmax(1)]
         for i in range(n_m):
             if not _glm_m[i]: cur_on[i] = labels[int(refined_lp[i].argmax())]
-        Z_on = post_mod.reconstruct_exact_post_v1_lp(refined_lp, base_lp, _post, {"status": "applied"}, _glm_m, None, None, labels, cur_on)
+        buf_on = _io.StringIO()
+        with _redir(buf_on):
+            Z_on = post_mod.reconstruct_exact_post_v1_lp(refined_lp, base_lp, _post, {"status": "applied"}, _glm_m, _glm_m, None, None, labels, cur_on)
+        assert "tie-break" not in buf_on.getvalue()
         P_on = post_mod.safe_fuse_post_v1(Z_on, rng.normal(size=(n_m, 18)) * 0.2, _glm_m, w_ens=0.26, max_flip_rate=0.25)
         assert np.array_equal(P_on[_glm_m].argmax(1), Z_on[_glm_m].argmax(1))
 
-        # Exact V1=OFF mismatch test that crashed v4 line 162!
-        _base_off = base_lp.copy(); _base_off[:8, labels.index("glm-5.3")] += 5.0
-        _ref_off = refined_lp.copy(); _ref_off[:4, labels.index("claude-fable-5")] += 6.0
-        cur_off = np.asarray(labels)[_ref_off.argmax(1)]
-        cur_off[:4] = labels[int(_base_off[:4].argmax(1)[0])]  # simulate base/refined disagreement under V1=OFF!
-        Z_off = post_mod.reconstruct_exact_post_v1_lp(_ref_off, _base_off, None, {}, np.zeros(n_m, dtype=bool), None, None, labels, cur_off)
+        # Exact V1=OFF mirror of Cell 30 (GLM rows keep base_lp, non-GLM use refined_lp, 0 tie-breaks!)
+        _base_off = base_lp.copy(); _base_off[:8, labels.index("glm-5.3")] += 5.0; _base_off -= _lse(_base_off, axis=1, keepdims=True)
+        _ref_off = refined_lp.copy(); _ref_off[:4, labels.index("claude-fable-5")] += 6.0; _ref_off -= _lse(_ref_off, axis=1, keepdims=True)
+        _base_glm_off = np.isin(np.asarray(labels)[_base_off.argmax(1)], ["glm-5.3", "glm-5.3-flash"])
+        cur_off = np.asarray(labels)[np.where(_base_glm_off, _base_off.argmax(1), _ref_off.argmax(1))]
+        buf_off = _io.StringIO()
+        with _redir(buf_off):
+            Z_off = post_mod.reconstruct_exact_post_v1_lp(_ref_off, _base_off, None, {}, np.zeros(n_m, dtype=bool), _base_glm_off, None, None, labels, cur_off)
+        assert "tie-break" not in buf_off.getvalue(), f"Unexpected tie-break under V1=OFF Cell 30 rule: {buf_off.getvalue()}"
         P_off = post_mod.safe_fuse_post_v1(Z_off, rng.normal(size=(n_m, 18)) * 0.2, np.zeros(n_m, dtype=bool), w_ens=0.42, max_flip_rate=0.40)
         assert np.isfinite(P_off).all() and np.allclose(P_off.sum(1), 1.0)
 
-        # End-to-end run_post_v1_fusion under V1=OFF (with Fold-0 pristine DeBERTa on GPU + real gauss.py!)
+        # Tight deadline cutoff test: fold_list=[0, 1, 2] with tight deadline stops cleanly after fold 0
+        deb_dir = str(DS_DIR / "pristine_deberta_v3_large")
+        sub_t = mock_te["text"].fillna("").astype(str).tolist()[:8]
+        sub_cl = np.zeros(len(sub_t), dtype=np.int32)
+        dp_dl, dc_dl = post_mod.score_deberta_multires(
+            deb_dir, DS_DIR / "adapters/deberta_v3_multires", sub_t, labels,
+            clusters=sub_cl, fold_list=[0, 1, 2], batch_size=8, deadline=time.time() + 145.0,
+        )
+        assert dp_dl is not None and dc_dl is not None and dp_dl.shape == (8, 18) and np.isfinite(dp_dl).all()
+
+        # End-to-end run_post_v1_fusion + live GPU smoke check under V1=OFF
+        t_e2e = time.time()
         P_e2e = post_mod.run_post_v1_fusion(
             Z_off, labels, np.zeros(n_m, dtype=bool), str(TRAIN_PATH), mock_te, time.time(),
             v1_applied=False, manifest_override=str(DS_DIR / "sprint85_v4_manifest.json"), deb_fold_list=[0], run_llms=False,
         )
+        dt_e2e = time.time() - t_e2e
         assert P_e2e.shape == (n_m, 18) and np.isfinite(P_e2e).all() and np.allclose(P_e2e.sum(1), 1.0)
+        assert dt_e2e < 400.0, f"54-row E2E too slow: {dt_e2e:.1f}s"
         post_mod.run_smoke_check(tr_df, mock_te.head(3), manifest_override=str(DS_DIR / "sprint85_v4_manifest.json"))
-        print("  End-to-end V1=OFF + V1=ON fusion + smoke check passed 100%.")
+        print(f"  All V1=ON/OFF, safe_zscore_rows, tight-deadline cutoff, and E2E fusion ({dt_e2e:.1f}s on {n_m} rows) checks passed 100%.")
 
-        print("\n=== Verification 4: Pristine DeBERTa Local GPU (cuda:0) Fold-0 Parity ===")
+        print("\n=== Verification 4: weights_only=True State-Dict Bit-Exactness + GPU Fold-0 Parity ===")
+        cfg_d, sd_d = post_mod._load_pristine_deberta_cpu_state(deb_dir)
+        m_ref = AutoModel.from_pretrained(deb_dir, torch_dtype=torch.float16, local_files_only=True).to("cuda:0").eval()
+        m_safe = AutoModel.from_pretrained(None, config=cfg_d, state_dict=dict(sd_d), torch_dtype=torch.float16).to("cuda:0").eval()
+        test_ids = torch.tensor([[1, 280, 455, 1920, 2]], device="cuda:0")
+        test_am = torch.ones_like(test_ids)
+        with torch.no_grad():
+            max_abs = float((m_ref(input_ids=test_ids, attention_mask=test_am).last_hidden_state.float() - m_safe(input_ids=test_ids, attention_mask=test_am).last_hidden_state.float()).abs().max().item())
+        del m_ref, m_safe, sd_d
+        torch.cuda.empty_cache()
+        print(f"  weights_only=True state_dict bit-exactness: max_abs_diff={max_abs:.1f}")
+        assert max_abs == 0.0
+
         sp0 = json.loads((SPLIT_DIR / "fold0/split.json").read_text())
         va0 = np.array(sp0["validation_rows"], dtype=np.int64)
         va_texts = [tr_df["text"].fillna("").astype(str).iat[i] for i in va0]
         va_prompts = tr_df["prompt_id"].iloc[va0].to_numpy()
         cl0 = pd.factorize(va_prompts)[0].astype(np.int32)
-        deb_dir = str(DS_DIR / "pristine_deberta_v3_large")
 
         deb_p, _ = post_mod.score_deberta_multires(deb_dir, DS_DIR / "adapters/deberta_v3_multires", va_texts, labels, clusters=cl0, fold_list=[0], batch_size=16)
         oof_d = np.load(CKPT_DIR / "deberta_v3_multires/oof.npz", allow_pickle=True)
