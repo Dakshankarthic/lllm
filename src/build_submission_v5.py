@@ -409,7 +409,7 @@ def _load_linear(sd, prefix, device="cpu"):
     lin = nn.Linear(w.shape[1], w.shape[0]).to(device)
     with torch.no_grad():
         lin.weight.copy_(w); lin.bias.copy_(b)
-    return lin.eval()
+    return lin.eval().requires_grad_(False)
 
 
 def _load_norm(sd, prefix, device="cpu"):
@@ -417,7 +417,7 @@ def _load_norm(sd, prefix, device="cpu"):
     nm = nn.LayerNorm(w.shape[0]).to(device)
     with torch.no_grad():
         nm.weight.copy_(w); nm.bias.copy_(b)
-    return nm.eval()
+    return nm.eval().requires_grad_(False)
 
 
 def _load_proj(sd, device="cpu"):
@@ -428,7 +428,7 @@ def _load_proj(sd, device="cpu"):
     with torch.no_grad():
         l0.weight.copy_(w0); l0.bias.copy_(b0)
         n1.weight.copy_(w1); n1.bias.copy_(b1)
-    return nn.Sequential(l0, n1, nn.GELU()).to(device).eval()
+    return nn.Sequential(l0, n1, nn.GELU()).to(device).eval().requires_grad_(False)
 
 
 def _load_pristine_deberta_cpu_state(base_dir):
@@ -463,7 +463,7 @@ def _instantiate_deberta_replicas(base_dir, max_gpus=2):
             m = AutoModel.from_config(cfg)
             missing, _ = m.load_state_dict(clean_sd, strict=False)
             assert len(missing) == 0, f"Missing DeBERTa weights: {missing[:5]}"
-            m = m.to(device=dev, dtype=dtype).eval()
+            m = m.to(device=dev, dtype=dtype).eval().requires_grad_(False)
             replicas.append((m, dict(m.named_modules()), dev, dtype))
         except Exception as e:
             if not replicas:
@@ -489,10 +489,11 @@ def _run_chunks_on_replicas(chunks, worker_fn, replicas, deadline=None, allow_st
         return [], False
     if len(replicas) == 1:
         out = []
-        for idx, ch in enumerate(chunks):
-            if allow_stop and deadline is not None and time.time() > deadline - 120:
-                return out, True
-            out.append((idx, worker_fn(0, ch)))
+        with torch.no_grad():
+            for idx, ch in enumerate(chunks):
+                if allow_stop and deadline is not None and time.time() > deadline - 120:
+                    return out, True
+                out.append((idx, worker_fn(0, ch)))
         return out, False
 
     lock = threading.Lock()
@@ -502,16 +503,17 @@ def _run_chunks_on_replicas(chunks, worker_fn, replicas, deadline=None, allow_st
 
     def _worker(rep_idx):
         local_res = []
-        while not stop_ev.is_set():
-            if allow_stop and deadline is not None and time.time() > deadline - 120:
-                stop_ev.set()
-                break
-            with lock:
-                if cursor[0] >= len(chunks):
+        with torch.no_grad():
+            while not stop_ev.is_set():
+                if allow_stop and deadline is not None and time.time() > deadline - 120:
+                    stop_ev.set()
                     break
-                idx = cursor[0]
-                cursor[0] += 1
-            local_res.append((idx, worker_fn(rep_idx, chunks[idx])))
+                with lock:
+                    if cursor[0] >= len(chunks):
+                        break
+                    idx = cursor[0]
+                    cursor[0] += 1
+                local_res.append((idx, worker_fn(rep_idx, chunks[idx])))
         with lock:
             results.extend(local_res)
 
@@ -576,7 +578,7 @@ def score_deberta_multires(base_dir, ckpt_dir, texts, labels, clusters=None, fol
                             out = base(input_ids=ii, attention_mask=am).last_hidden_state.float()
                             base.to(dtype)
                         m = am.unsqueeze(-1).float()
-                        return norm(torch.cat([(out * m).sum(1) / m.sum(1).clamp(min=1.0), out.masked_fill(m == 0, -1e4).max(1).values], dim=-1)).cpu().numpy()
+                        return norm(torch.cat([(out * m).sum(1) / m.sum(1).clamp(min=1.0), out.masked_fill(m == 0, -1e4).max(1).values], dim=-1)).detach().cpu().numpy()
                     try:
                         return b, _run_sub(b)
                     except torch.cuda.OutOfMemoryError:
@@ -597,13 +599,13 @@ def score_deberta_multires(base_dir, ckpt_dir, texts, labels, clusters=None, fol
                     for _, (b, arr) in res:
                         feats[b] = arr
                     d0 = replicas[0][2]
-                    p_sum += log_softmax_np(h_p(torch.tensor(feats, device=d0)).cpu().numpy()[:, perm])
+                    p_sum += log_softmax_np(h_p(torch.tensor(feats, device=d0)).detach().cpu().numpy()[:, perm])
                     if clusters is not None:
                         feats_c = feats.copy()
                         for pos in cl_map.values():
                             if len(pos) >= 2:
                                 feats_c[pos] -= feats_c[pos].mean(0, keepdims=True)
-                        c_sum += log_softmax_np(h_c(torch.tensor(feats_c, device=d0)).cpu().numpy()[:, perm])
+                        c_sum += log_softmax_np(h_c(torch.tensor(feats_c, device=d0)).detach().cpu().numpy()[:, perm])
                     done_folds += 1
                     last_fold_s = time.time() - ft0
                 finally:
@@ -709,14 +711,14 @@ def score_deberta_pairwise(base_dir, ckpt_dir, texts, labels, clusters, fold_lis
                     def _run_sub(sub_it):
                         if is_sing:
                             feats = norm(_run_pair_batch(base, dev, dtype, [(u, u) for u in sub_it]))[:len(sub_it)]
-                            lu = h_self(feats).cpu().numpy()
+                            lu = h_self(feats).detach().cpu().numpy()
                             return [(u, lu[k_i]) for k_i, u in enumerate(sub_it)]
                         feats = norm(_run_pair_batch(base, dev, dtype, sub_it))
                         bl = len(sub_it)
                         f_ij, f_ji = feats[:bl], feats[bl:]
                         d_ij = h_diff(f_ij - f_ji)
-                        lu = (h_self(f_ij) + 0.5 * d_ij).cpu().numpy()
-                        lv = (h_self(f_ji) - 0.5 * d_ij).cpu().numpy()
+                        lu = (h_self(f_ij) + 0.5 * d_ij).detach().cpu().numpy()
+                        lv = (h_self(f_ji) - 0.5 * d_ij).detach().cpu().numpy()
                         out_rows = []
                         for k_i, (u, v) in enumerate(sub_it):
                             out_rows.append((u, lu[k_i]))
@@ -1186,6 +1188,7 @@ def run_smoke_check(train_df, sample_df, manifest_override=None):
     mpath = manifest_override if manifest_override else _find_manifest()
     labels = sorted(train_df["model"].unique())
     deb_fwd = "skipped"
+    pair_fwd = "skipped"
     if mpath:
         ds_root = Path(mpath).parent
         deb_dir = verify_pristine_deberta_dir(ds_root / "pristine_deberta_v3_large")
@@ -1199,6 +1202,12 @@ def run_smoke_check(train_df, sample_df, manifest_override=None):
             )
             assert sp is not None and sp.shape == (len(smoke_texts), len(labels)) and np.isfinite(sp).all()
             deb_fwd = "ok"
+            pp = score_deberta_pairwise(
+                deb_dir, ds_root / "adapters/deberta_pairwise_sib", smoke_texts, labels,
+                clusters=np.zeros(len(smoke_texts), dtype=np.int32), fold_list=[0], max_partners=2, batch_size=2,
+            )
+            assert pp is not None and pp.shape == (len(smoke_texts), len(labels)) and np.isfinite(pp).all()
+            pair_fwd = "ok"
 
     bad = np.array([[-np.inf, -9999.0, np.nan, -1.0] + [-2.0] * 14, [-5.0] * 18], dtype=np.float64)
     zs_b = safe_zscore_rows(bad, floor_gap=20.0)
@@ -1217,7 +1226,7 @@ def run_smoke_check(train_df, sample_df, manifest_override=None):
     P_off = safe_fuse_post_v1(Zx_off, Z1, np.zeros(36, dtype=bool), w_ens=0.42, max_flip_rate=0.40)
     assert np.isfinite(P_on).all() and np.isfinite(P_off).all() and np.array_equal(P_on[prot].argmax(1), Zx_on[prot].argmax(1))
     assert extract_stylometry(sample_df["text"].fillna("").astype(str).tolist()).shape[1] >= 79
-    print(f"[sprint85_v5_post] smoke ok (manifest={'yes' if mpath else 'no'}, deb_forward={deb_fwd})", flush=True)
+    print(f"[sprint85_v5_post] smoke ok (manifest={'yes' if mpath else 'no'}, deb_forward={deb_fwd}, pair_forward={pair_fwd})", flush=True)
 '''
 
 
@@ -1541,6 +1550,16 @@ def verify_v5():
         bad_mat = np.array([[-np.inf, -9999.0, np.nan, -1.5] + [-2.0] * 14, [-1000.0] + [-3.0] * 17], dtype=np.float64)
         zs_bad = post_mod.safe_zscore_rows(bad_mat, floor_gap=20.0)
         assert np.isfinite(zs_bad).all() and abs(float(zs_bad.mean())) < 1e-6
+
+        # Multi-threaded worker no_grad test (mirrors Kaggle 2x T4 ThreadPoolExecutor)
+        lin_grad = torch.nn.Linear(4, 2)
+        assert lin_grad.weight.requires_grad
+        def _mt_worker(rep_idx, val):
+            assert not torch.is_grad_enabled(), "Worker thread must run under torch.no_grad()"
+            return lin_grad(torch.ones(1, 4) * val).cpu().numpy()
+        mt_res, mt_ab = post_mod._run_chunks_on_replicas([1.0, 2.0, 3.0, 4.0], _mt_worker, [None, None])
+        assert not mt_ab and len(mt_res) == 4 and all(np.isfinite(arr).all() for _, arr in mt_res)
+        print("  Multi-thread torch.no_grad() check passed 100%.")
 
         tr_df = pd.read_csv(TRAIN_PATH, dtype={"id": str})
         labels = sorted(tr_df["model"].unique())

@@ -1,4 +1,4 @@
-Wrote I:\llm\sprint_85\submissions\ntl_sprint85_v5_grandmaster_fixed.ipynb (428969 bytes, 34 cells, 44 dataSources)
+Wrote I:\llm\sprint_85\submissions\ntl_sprint85_v5_grandmaster_fixed.ipynb (429767 bytes, 34 cells, 44 dataSources)
 C:\Users\DK11\AppData\Local\Programs\Python\Python312\Lib\site-packages\transformers\utils\generic.py:441: FutureWarning: `torch.utils._pytree._register_pytree_node` is deprecated. Please use `torch.utils._pytree.register_pytree_node` instead.
   _torch_pytree._register_pytree_node(
 
@@ -6,10 +6,11 @@ C:\Users\DK11\AppData\Local\Programs\Python\Python312\Lib\site-packages\transfor
 All 34 cells compiled cleanly (44 dataSources, Cell 22 intact with group_sim=0.70, V1_DEADLINE_H=8.20, 0 Cell 5 glob collisions).
 
 === Verification 2: Cell 2 Mock Execution + 232B Stub Rejection ===
-Sources mounted | GGUF segs (flash=0/6, glm53=0/19) | PB115 files present at C:\Users\DK11\AppData\Local\Temp\tmp82tjnpb3\mock_kag_in\datasets\lumibee\ntl-prefixb-full-115
+Sources mounted | GGUF segs (flash=0/6, glm53=0/19) | PB115 files present at C:\Users\DK11\AppData\Local\Temp\tmplk4y051e\mock_kag_in\datasets\lumibee\ntl-prefixb-full-115
   Cell 2 execution + 232B stub rejection passed 100%.
 
 === Verification 3: V1=ON/OFF Reconstruction (0 Tie-Breaks), safe_zscore_rows, Deadline Cutoff & E2E Fusion ===
+  Multi-thread torch.no_grad() check passed 100%.
 [sprint85_v5_post] Non-GLM flips 28.26% > 25% capped cleanly via alpha=0.930
 [sprint85_v5_post] Non-GLM flips 64.81% > 40% capped cleanly via alpha=0.561
 C:\Users\DK11\AppData\Local\Programs\Python\Python312\Lib\site-packages\transformers\convert_slow_tokenizer.py:473: UserWarning: The sentencepiece tokenizer that you are converting to a fast tokenizer uses the byte fallback option which is not implemented in the fast tokenizers. In practice this means that the fast version of the tokenizer can produce unknown tokens whereas the sentencepiece version would have converted these unknown tokens into a sequence of byte tokens matching the original piece of text.
@@ -22,14 +23,14 @@ C:\Users\DK11\AppData\Local\Programs\Python\Python312\Lib\site-packages\transfor
 C:\Users\DK11\AppData\Local\Programs\Python\Python312\Lib\site-packages\transformers\convert_slow_tokenizer.py:473: UserWarning: The sentencepiece tokenizer that you are converting to a fast tokenizer uses the byte fallback option which is not implemented in the fast tokenizers. In practice this means that the fast version of the tokenizer can produce unknown tokens whereas the sentencepiece version would have converted these unknown tokens into a sequence of byte tokens matching the original piece of text.
   warnings.warn(
 [sprint85_v5_post] Non-GLM flips 46.30% > 40% capped cleanly via alpha=0.949
-[sprint85_v5_post] Fused 9 streams (['svc4', 'mmd', 'fam_c', 'fam_g', 'fam_o', 'deb_p', 'deb_c', 'pair_sib', 'tab_lp']) v1_applied=False w_ens=0.42 max_flip=0.40 in 222.7s
+[sprint85_v5_post] Fused 9 streams (['svc4', 'mmd', 'fam_c', 'fam_g', 'fam_o', 'deb_p', 'deb_c', 'pair_sib', 'tab_lp']) v1_applied=False w_ens=0.42 max_flip=0.40 in 217.1s
 C:\Users\DK11\AppData\Local\Programs\Python\Python312\Lib\site-packages\transformers\convert_slow_tokenizer.py:473: UserWarning: The sentencepiece tokenizer that you are converting to a fast tokenizer uses the byte fallback option which is not implemented in the fast tokenizers. In practice this means that the fast version of the tokenizer can produce unknown tokens whereas the sentencepiece version would have converted these unknown tokens into a sequence of byte tokens matching the original piece of text.
   warnings.warn(
 [sprint85_v5_post] tie-break adjusted 28 rows
 [sprint85_v5_post] Non-GLM flips 33.33% > 25% capped cleanly via alpha=0.844
 [sprint85_v5_post] Non-GLM flips 77.78% > 40% capped cleanly via alpha=0.001
-[sprint85_v5_post] smoke ok (manifest=yes, deb_forward=ok)
-  All V1=ON/OFF, safe_zscore_rows, tight-deadline cutoff, and E2E fusion (222.7s on 54 rows) checks passed 100%.
+[sprint85_v5_post] smoke ok (manifest=yes, deb_forward=ok, pair_forward=ok)
+  All V1=ON/OFF, safe_zscore_rows, tight-deadline cutoff, and E2E fusion (217.1s on 54 rows) checks passed 100%.
 
 === Verification 4: weights_only=True from_config+load_state_dict Bit-Exactness + GPU Fold-0 Parity ===
 C:\Users\DK11\AppData\Local\Programs\Python\Python312\Lib\site-packages\transformers\modeling_utils.py:519: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
@@ -93,4 +94,4 @@ C:\Users\DK11\AppData\Local\Programs\Python\Python312\Lib\site-packages\sklearn\
   [v1_on ] SP: 0.68017->0.70240 (+0.02223) | K1..5: 0.76329->0.78057 (+0.01728) | Full70: 0.76577->0.78613 (+0.02036)
 Saved OOF benchmark -> I:\llm\sprint_85\results\v5_grandmaster_results.json
 
-All Sprint-85 v5 build, verifications & OOF benchmarks completed in 319.2s
+All Sprint-85 v5 build, verifications & OOF benchmarks completed in 308.0s
